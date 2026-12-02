@@ -8,6 +8,13 @@ import {
   EldritchDiceIcon,
   ScrollImageIcon,
 } from '../common/CthulhuIcons';
+import {
+  subscribeCustomChannels,
+  createCustomChannel,
+  deleteCustomChannel,
+  type CustomChannel,
+} from '../../services/chatService';
+import { CreateChannelModal } from './CreateChannelModal';
 
 interface ChatProps {
   roomId: string;
@@ -35,13 +42,32 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
   const [openTplMenu, setOpenTplMenu] = useState<'none' | 'num' | 'bool' | 'seat' | 'role'>('none');
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [isUploadingImg, setIsUploadingImg] = useState(false);
+  const [customChannels, setCustomChannels] = useState<CustomChannel[]>([]);
+  const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!roomId) return;
+    const unsub = subscribeCustomChannels(roomId, setCustomChannels);
+    return () => unsub();
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!activeChannel.startsWith('custom_')) return;
+    const key = activeChannel.slice('custom_'.length);
+    const stillExists = customChannels.some(
+      (ch) => ch.id === key && (isHost || Boolean(ch.members[userUid]))
+    );
+    if (!stillExists) {
+      setActiveChannel('town_square');
+    }
+  }, [activeChannel, customChannels, isHost, userUid]);
 
   // Build channels
   // 順序：① 廣場公告（固定第一） ② 說書人（固定第二） ③ 其他群組頻道
   //      ④ 可使用的私聊頻道 ⑤ 不可使用的私聊頻道；自己的頻道不顯示。
-  type ChannelItem = { id: string; name: string; disabled?: boolean; isSelf?: boolean; isGroup?: boolean; colorClass?: string };
+  type ChannelItem = { id: string; name: string; disabled?: boolean; isSelf?: boolean; isGroup?: boolean; isCustom?: boolean; colorClass?: string };
   const availableChannels: ChannelItem[] = [];
   const usableChannels: ChannelItem[] = [];
   const unusableChannels: ChannelItem[] = [];
@@ -55,6 +81,18 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
   if (settings?.evilCanMsg && (isHost || isEvil)) {
     availableChannels.push({ id: 'evil_chat', name: '邪惡陣營 (私聊)', isGroup: true });
   }
+
+  customChannels.forEach((ch) => {
+    if (!isHost && !ch.members[userUid]) return;
+    const memberCount = Object.values(ch.members).filter(Boolean).length;
+    availableChannels.push({
+      id: `custom_${ch.id}`,
+      name: `${ch.name} (${memberCount}人)`,
+      isGroup: true,
+      isCustom: true,
+      colorClass: 'text-emerald-300 font-bold',
+    });
+  });
 
   const actualSeatCount = settings?.seatCount || seatCount;
 
@@ -123,6 +161,7 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
   const getChannelId = (target: string) => {
     if (target === 'town_square') return 'town_square';
     if (target === 'evil_chat') return 'evil_chat';
+    if (target.startsWith('custom_')) return target;
     if (target === 'host') {
       if (isHost) return 'town_square'; // Fallback for safety
       const uids = [userUid, hostPlayer.uid].sort();
@@ -351,33 +390,54 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
                 {availableChannels.map(ch => {
                   const unreadCount = (messagesByChannel[ch.id] || []).filter((m: any) => m.timestamp > (lastRead[ch.id] || 0) && m.senderUid !== userUid && !(isHost && m.senderUid === 'system' && !m.kind)).length;
                   return (
-                    <button
+                    <div
                       key={ch.id}
-                      onClick={() => {
-                        if (!ch.disabled) {
-                          setActiveChannel(ch.id);
-                          setIsDropdownOpen(false);
-                        }
-                      }}
-                      disabled={ch.disabled}
-                      className={`relative w-full text-left px-4 py-3 transition-colors flex items-center justify-between ${
-                        ch.id === activeChannel ? 'bg-blue-600/30 text-blue-200' : 'hover:bg-slate-800'
-                      } ${ch.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'} ${
-                        ch.colorClass ? ch.colorClass : ch.isSelf ? 'text-green-400 font-bold' : ch.isGroup ? 'text-purple-300 font-bold' : 'text-white'
+                      className={`relative flex items-center transition-colors ${
+                        ch.id === activeChannel ? 'bg-blue-600/30' : 'hover:bg-slate-800'
                       }`}
                     >
-                      {!ch.disabled && unreadCount > 0 && ch.id !== activeChannel && (
-                        <div className="absolute -top-2 left-1 text-amber-400 animate-pulse drop-shadow-[0_0_8px_rgba(251,191,36,0.9)] z-20 scale-x-[-1]">
-                          <svg className="w-6 h-6 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" fill="currentColor" viewBox="0 0 20 20"><path d="M18 5v8a2 2 0 01-2 2h-5l-5 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2h12a2 2 0 012 2zM7 8H5v2h2V8zm2 0h2v2H9V8zm6 0h-2v2h2V8z" /></svg>
-                        </div>
+                      <button
+                        onClick={() => {
+                          if (!ch.disabled) {
+                            setActiveChannel(ch.id);
+                            setIsDropdownOpen(false);
+                          }
+                        }}
+                        disabled={ch.disabled}
+                        className={`relative flex-1 min-w-0 text-left px-4 py-3 flex items-center justify-between ${
+                          ch.id === activeChannel ? 'text-blue-200' : ''
+                        } ${ch.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'} ${
+                          ch.colorClass ? ch.colorClass : ch.isSelf ? 'text-green-400 font-bold' : ch.isGroup ? 'text-purple-300 font-bold' : 'text-white'
+                        }`}
+                      >
+                        {!ch.disabled && unreadCount > 0 && ch.id !== activeChannel && (
+                          <div className="absolute -top-2 left-1 text-amber-400 animate-pulse drop-shadow-[0_0_8px_rgba(251,191,36,0.9)] z-20 scale-x-[-1]">
+                            <svg className="w-6 h-6 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" fill="currentColor" viewBox="0 0 20 20"><path d="M18 5v8a2 2 0 01-2 2h-5l-5 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2h12a2 2 0 012 2zM7 8H5v2h2V8zm2 0h2v2H9V8zm6 0h-2v2h2V8z" /></svg>
+                          </div>
+                        )}
+                        <span className="truncate flex items-center gap-2">
+                          {ch.name}
+                        </span>
+                        {ch.id === activeChannel && (
+                          <svg className="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                        )}
+                      </button>
+                      {isHost && ch.isCustom && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteCustomChannel(roomId, ch.id);
+                          }}
+                          title="刪除頻道"
+                          className="px-2.5 py-3 text-white/40 hover:text-rose-400 transition-colors shrink-0"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
                       )}
-                      <span className="truncate flex items-center gap-2">
-                        {ch.name}
-                      </span>
-                      {ch.id === activeChannel && (
-                        <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                      )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -430,16 +490,19 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
               );
             }
 
+            const isSenderHost =
+              Boolean(hostPlayer?.uid && msg.senderUid === hostPlayer.uid) ||
+              (msg.senderUid === 'system' && msg.senderName === '說書人');
             const senderPlayer = players.find(p => p.uid === msg.senderUid);
-            let senderDisplayName = msg.senderUid === hostPlayer?.uid ? '說書人' : msg.senderName;
-            if (msg.senderUid !== hostPlayer?.uid && senderPlayer && (senderPlayer.seat === null || senderPlayer.seat === undefined)) {
+            let senderDisplayName = isSenderHost ? '說書人' : msg.senderName;
+            if (!isSenderHost && senderPlayer && (senderPlayer.seat === null || senderPlayer.seat === undefined)) {
               senderDisplayName = `旁觀者 - ${senderDisplayName}`;
             }
             const hasText = Boolean(msg.text && msg.text.trim());
             const isImageOnly = Boolean(msg.imageUrl && !hasText);
             return (
               <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                <span className="text-xs text-white mb-1 px-1 font-medium">{senderDisplayName}</span>
+                <span className={`text-xs mb-1 px-1 ${isSenderHost ? 'text-amber-300 font-bold' : 'text-white font-medium'}`}>{senderDisplayName}</span>
                 {isImageOnly ? (
                   <img
                     src={msg.imageUrl}
@@ -684,6 +747,21 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
                         <span>{isUploadingImg ? '圖片處理中...' : '傳送圖片'}</span>
                       </button>
                     )}
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPlusOpen(false);
+                          setIsCreateChannelOpen(true);
+                        }}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 text-sm text-stone-200 font-bold flex items-center gap-3 transition-colors"
+                      >
+                        <svg className="w-5 h-5 text-amber-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <span>建立聊天頻道</span>
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -708,6 +786,26 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
             </button>
           </div>
         </div>
+      )}
+
+      {/* 建立自訂聊天頻道 Modal（僅限說書人） */}
+      {isHost && (
+        <CreateChannelModal
+          isOpen={isCreateChannelOpen}
+          onClose={() => setIsCreateChannelOpen(false)}
+          players={players}
+          hostUid={hostPlayer?.uid || userUid}
+          onCreate={async (name, selectedUids, memberSummary) => {
+            const newChannelId = await createCustomChannel({
+              roomId,
+              hostUid: userUid,
+              name,
+              memberUids: selectedUids,
+              memberSummary,
+            });
+            setActiveChannel(newChannelId);
+          }}
+        />
       )}
 
       {/* 圖片放大燈箱 */}
