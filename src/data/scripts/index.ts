@@ -27,6 +27,9 @@ import { YaoYingLeMa } from './yao_ying_le_ma';
 import { JiuRiShuShi } from './jiu_ri_shu_shi';
 import { BaoBaoBaShi } from './bao_bao_ba_shi';
 import { JiLiuYongJin } from './ji_liu_yong_jin';
+import { ChangYeXianE } from './chang_ye_xian_e';
+import { XianXiangHuanSheng } from './xian_xiang_huan_sheng';
+import { YiMianZhiCi } from './yi_mian_zhi_ci';
 
 const RawScripts: Record<string, Script> = {
   trouble_brewing: TroubleBrewing,
@@ -55,7 +58,10 @@ const RawScripts: Record<string, Script> = {
   yao_ying_le_ma: YaoYingLeMa,
   jiu_ri_shu_shi: JiuRiShuShi,
   bao_bao_ba_shi: BaoBaoBaShi,
-  ji_liu_yong_jin: JiLiuYongJin
+  ji_liu_yong_jin: JiLiuYongJin,
+  chang_ye_xian_e: ChangYeXianE,
+  xian_xiang_huan_sheng: XianXiangHuanSheng,
+  yi_mian_zhi_ci: YiMianZhiCi
 };
 
 /** 對外一律使用此份：已套用各劇本 roleOverrides 的角色能力覆寫 */
@@ -90,3 +96,6 @@ export * from './yao_ying_le_ma';
 export * from './jiu_ri_shu_shi';
 export * from './bao_bao_ba_shi';
 export * from './ji_liu_yong_jin';
+export * from './chang_ye_xian_e';
+export * from './xian_xiang_huan_sheng';
+export * from './yi_mian_zhi_ci';
