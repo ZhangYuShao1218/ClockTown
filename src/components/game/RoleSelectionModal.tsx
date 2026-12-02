@@ -12,10 +12,11 @@ interface RoleSelectionModalProps {
   script: Script | null;
   filterType?: 'fabled' | 'normal';
   selectedFabled?: string[];
+  currentSlotRoleId?: string | null;
   noOverlay?: boolean;
 }
 
-export const RoleSelectionModal = ({ isOpen, onClose, onSelect, script, filterType = 'normal', selectedFabled = [], noOverlay = true }: RoleSelectionModalProps) => {
+export const RoleSelectionModal = ({ isOpen, onClose, onSelect, script, filterType = 'normal', selectedFabled = [], currentSlotRoleId = null, noOverlay = true }: RoleSelectionModalProps) => {
   const [activeTab, setActiveTab] = useState<"script" | "traveler">("script");
   const [hoveredRole, setHoveredRole] = useState<{role: Role, x: number, y: number} | null>(null);
 
@@ -43,15 +44,18 @@ export const RoleSelectionModal = ({ isOpen, onClose, onSelect, script, filterTy
         <div className="flex flex-wrap gap-3 items-start justify-start">
           {roles.map(role => {
             const isSelected = isFabled && selectedFabled.includes(role.id);
+            const isUsedElsewhere = isSelected && role.id !== currentSlotRoleId;
             return (
               <div key={role.id} className="relative flex flex-col items-center group w-[116px] shrink-0">
                 <button
-                  onClick={() => handleSelect(role.id)}
+                  disabled={isUsedElsewhere}
+                  title={isUsedElsewhere ? "此傳奇角色已在其他欄位啟用" : undefined}
+                  onClick={() => { if (!isUsedElsewhere) handleSelect(role.id); }}
                   onMouseEnter={(e) => handleMouseEnter(e, role)}
                   onMouseLeave={() => setHoveredRole(null)}
-                  className="flex flex-col items-center focus:outline-none w-full relative"
+                  className={`flex flex-col items-center focus:outline-none w-full relative ${isUsedElsewhere ? 'opacity-40 cursor-not-allowed' : ''}`}
                 >
-                  <div className="relative transition-transform group-hover:scale-110">
+                  <div className={`relative transition-transform ${isUsedElsewhere ? '' : 'group-hover:scale-110'}`}>
                     <div className={`w-[116px] h-[116px] rounded-full border-[2px] flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_center,_#f4e5c5_0%,_#dcb37b_100%)] shadow-md ${
                       isSelected 
                         ? 'border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.6)]' 

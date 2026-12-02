@@ -218,6 +218,7 @@ export const Room = () => {
   // 沒有值時仍用穩定參考（DEFAULT_*）避免每次 render 產生新陣列觸發無限迴圈
   const bluffs = gameState?.private?.bluffs ? toRtdbArray<string>(gameState.private.bluffs, 3, null) : DEFAULT_BLUFFS;
   const fabled = gameState?.public?.fabled ? toRtdbArray<string>(gameState.public.fabled, 3, null) : DEFAULT_FABLED;
+  const customFabledRule: string = gameState?.public?.customFabledRule || '';
   
   const myPlayer = user ? players[user.uid] : null;
   const myRoleInfo = myPlayer?.roleId ? currentScript?.roles.find(r => r.id === myPlayer.roleId) : null;
@@ -490,6 +491,7 @@ export const Room = () => {
             onLeaveRoom={handleLeave}
             onOpenScriptModal={() => setIsScriptOverviewOpen(true)}
             fabled={fabled as string[]}
+            customFabledRule={customFabledRule}
             hostPlayer={hostPlayer}
             privateNotes={isReplayActive ? (replaySnapshot?.seatRoles || {}) : (isHost && user ? gameState?.private?.notes?.[user.uid] : undefined)}
             isReplayActive={isReplayActive}
@@ -518,6 +520,7 @@ export const Room = () => {
                 seats={seats}
                 getPlayerInSeat={getPlayerInSeat}
                 fabled={fabled as string[]}
+                customFabledRule={customFabledRule}
                 onLeaveRoom={handleLeave}
                 onOpenScriptModal={() => setIsScriptOverviewOpen(true)}
                 hostPlayer={hostPlayer}
@@ -705,6 +708,7 @@ export const Room = () => {
                     players={Object.entries(players).map(([uid_str, p]: [string, any]) => ({ uid: uid_str, ...p }))}
                     grimoireState={gameState.private?.grimoire}
                     grimoireTokens={gameState.private?.grimoireTokens?.[gameState?.public?.hostId]}
+                    voteHistory={gameState?.public?.voteHistory || []}
                     script={currentScript}
                     isReplayActive={isReplayActive}
                     replayMode={replayMode}

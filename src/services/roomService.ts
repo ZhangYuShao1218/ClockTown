@@ -295,6 +295,10 @@ export const updateFabledIndex = async (roomId: string, index: number, roleId: s
   await touchAndUpdate(roomId, { [`rooms/${roomId}/public/fabled/${index}`]: roleId });
 };
 
+export const updateCustomFabledRule = async (roomId: string, customRule: string) => {
+  await touchAndUpdate(roomId, { [`rooms/${roomId}/public/customFabledRule`]: customRule });
+};
+
 export const rotateGrimoireRoles = async (
   roomId: string,
   grimoireState: any,

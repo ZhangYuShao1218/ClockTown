@@ -1,10 +1,11 @@
 import { useState, Fragment } from "react";
 import { useSeatLayout } from "../../hooks/useSeatLayout";
-import { setGrimoireRole, setGrimoireBluff, updateFabledIndex } from "../../services/roomService";
+import { setGrimoireRole, setGrimoireBluff, updateFabledIndex, updateCustomFabledRule } from "../../services/roomService";
+import { resolveFabledRole } from "../../lib/fabled";
 import type { Script } from "../../data/types";
 import { RoleIcon } from "../common/RoleIcon";
 import { RoleTooltip } from '../common/RoleTooltip';
-import { AllRoles } from "../../data/roles";
+import { Modal } from "../common/Modal";
 import { scriptLogoSrc } from "../../lib/scriptAssets";
 import { RoleSelectionModal } from "./RoleSelectionModal";
 import { SeatTokenModal } from './SeatTokenModal';
@@ -24,6 +25,7 @@ interface GrimoireProps {
   seats: number[];
   getPlayerInSeat: (seatIndex: number) => any;
   fabled?: string[];
+  customFabledRule?: string;
   onLeaveRoom: () => void;
   onOpenScriptModal: () => void;
   hostPlayer?: any;
@@ -48,6 +50,7 @@ export const Grimoire = ({
   seats,
   getPlayerInSeat,
   fabled = [],
+  customFabledRule = '',
   onLeaveRoom,
   onOpenScriptModal,
   hostPlayer,
@@ -72,6 +75,8 @@ export const Grimoire = ({
   // hover 座位或其筆記時，將該座位的筆記層級提高、壓過其他座位的筆記
   const [hoverSeat, setHoverSeat] = useState<number | null>(null);
   const [isSpecialRulesOpen, setSpecialRulesOpen] = useState(false);
+  const [customFabledModalOpen, setCustomFabledModalOpen] = useState(false);
+  const [customFabledInput, setCustomFabledInput] = useState('');
 
   const { boardWrapRef, boardPx, seatPx, seatCfg, tokenBaseSeatPx, badgePx, getSeatStyle } = useSeatLayout(seatCount);
 
@@ -90,9 +95,22 @@ export const Grimoire = ({
     } else if (target.type === 'bluff' && target.index !== undefined) {
       await setGrimoireBluff(roomId, target.index, roleId);
     } else if (target.type === 'fabled' && target.index !== undefined) {
+      if (roleId && fabled.some((id, idx) => id === roleId && idx !== target.index)) return;
       await updateFabledIndex(roomId, target.index, roleId);
+      if (roleId === 'storyteller_custom') {
+        setModalOpen(false);
+        setCustomFabledInput(customFabledRule || '');
+        setCustomFabledModalOpen(true);
+        return;
+      }
     }
     setModalOpen(false);
+  };
+
+  const handleSaveCustomFabled = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await updateCustomFabledRule(roomId, customFabledInput.trim());
+    setCustomFabledModalOpen(false);
   };
 
   const handleSaveSeatToken = async (token: SeatToken) => {
@@ -145,7 +163,7 @@ export const Grimoire = ({
 
         <FabledCard
           editable
-          slots={[0, 1, 2].map(i => (fabled[i] ? Object.values(AllRoles).find(r => r.id === fabled[i]) : null))}
+          slots={[0, 1, 2].map(i => resolveFabledRole(fabled[i], customFabledRule))}
           onHoverRole={setHoveredRoleTooltip}
           onOpenPicker={(i) => openModal("fabled", i)}
           onRemove={(i) => updateFabledIndex(roomId, i, null)}
@@ -302,8 +320,8 @@ export const Grimoire = ({
                         </svg>
                       </div>
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center group-hover/token:hidden absolute inset-0">
-                        <span className="text-center font-extrabold leading-none w-[90%] break-all" style={{ fontSize: `calc(${tokenSize * 0.24}px - 1pt)`, color: '#ffffff', WebkitTextStroke: '0.3px #000000', textShadow: '0 1px 3px rgba(0,0,0,0.8)', lineHeight: '1.2' }}>
+                      <div className="w-full h-full flex items-center justify-center group-hover/token:hidden absolute inset-0 px-[2px]">
+                        <span className="text-center font-semibold w-[94%] break-all" style={{ fontSize: `${Math.max(7, Math.round(tokenSize * 0.17 * 10) / 10)}px`, color: '#ffffff', textShadow: '0 1px 2px rgba(0,0,0,0.9)', lineHeight: '1.0', letterSpacing: '-0.05em' }}>
                           {currentTokens[i].content}
                         </span>
                       </div>
@@ -439,6 +457,7 @@ export const Grimoire = ({
         script={script}
         filterType={target?.type === 'fabled' ? 'fabled' : 'normal'}
         selectedFabled={fabled}
+        currentSlotRoleId={target?.type === 'fabled' && target.index !== undefined ? (fabled[target.index] ?? null) : null}
       />
       <SeatTokenModal
         isOpen={tokenModalOpen}
@@ -446,6 +465,41 @@ export const Grimoire = ({
         onSave={handleSaveSeatToken}
         script={script}
       />
+      <Modal
+        isOpen={customFabledModalOpen}
+        onClose={() => setCustomFabledModalOpen(false)}
+        title="說書人自訂傳奇規則"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveCustomFabled} className="flex flex-col gap-4">
+          <p className="text-sm text-amber-200/80">
+            請輸入此局的自訂規則，所有玩家皆可透過傳奇角色卡片查看內容：
+          </p>
+          <textarea
+            value={customFabledInput}
+            onChange={(e) => setCustomFabledInput(e.target.value)}
+            placeholder="例如：本局所有外來者皆視為在場、禁止第一夜死亡..."
+            rows={4}
+            autoFocus
+            className="w-full rounded-lg border border-amber-700/50 bg-black/50 p-3 text-sm text-white placeholder-white/30 focus:border-amber-400 focus:outline-none resize-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setCustomFabledModalOpen(false)}
+              className="rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-300 hover:bg-slate-700 transition-colors"
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-500 transition-colors"
+            >
+              儲存規則
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

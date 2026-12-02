@@ -123,7 +123,11 @@ export const RoleSlot = ({ variant, role, onHoverRole, emptyContent, onClick, on
           </>
         ) : (emptyContent ?? defaultEmpty)}
       </div>
-      {role && <span className={`text-base font-bold ${s.label} uppercase tracking-widest mt-1 truncate w-full text-center`}>{role.name}</span>}
+      {role && (
+        <span className={`font-bold ${s.label} uppercase mt-1 truncate w-full text-center ${role.name.length >= 5 ? 'text-[13px] tracking-tight' : 'text-base tracking-widest'}`}>
+          {role.name}
+        </span>
+      )}
     </div>
   );
 };
