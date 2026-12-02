@@ -50,17 +50,29 @@ function findTrueRoleFromTokens(tokens: SeatToken[] | undefined, script?: Script
   return undefined;
 }
 
+export interface VoteHistoryRecord {
+  time?: string;
+  dayNumber?: number;
+  nominatorSeat?: number | null;
+  nomineeSeat?: number | null;
+  nominatorName?: string;
+  nomineeName?: string;
+  totalVotes?: number;
+  votes?: Record<string, boolean>;
+}
+
 /**
- * 依時間軸復盤紀錄、當前魔典與魔典角色標記產生不可編輯的文字戰報模板
+ * 依時間軸復盤紀錄、當前魔典、魔典角色標記與每日投票紀錄產生不可編輯的文字戰報模板
  */
 export function generateBattleReportDraft(params: {
   events: ReplayEvent[];
   players: ReportPlayerInfo[];
   grimoireState?: Record<string, { roleId?: string }> | null;
   grimoireTokens?: Record<string, SeatToken[] | undefined> | null;
+  voteHistory?: VoteHistoryRecord[];
   script?: Script;
 }): string {
-  const { events, players, grimoireState, grimoireTokens, script } = params;
+  const { events, players, grimoireState, grimoireTokens, voteHistory = [], script } = params;
   const lines: string[] = [];
 
   lines.push(`【${script?.name || '血染鐘樓'} — 對局文字戰報】`);
@@ -93,8 +105,19 @@ export function generateBattleReportDraft(params: {
 
   const visibleEvents = events.filter((ev) => ev.type !== 'PHASE_CHANGE');
 
-  // 2. 按「第 N 天 + 晝夜」分組時間軸事件（不含時間推進事件）
-  if (visibleEvents.length === 0) {
+  // 依 dayNumber 分組投票紀錄
+  const votesByDay = new Map<number, VoteHistoryRecord[]>();
+  voteHistory.forEach((rec) => {
+    const d = typeof rec.dayNumber === 'number'
+      ? rec.dayNumber
+      : Number((rec.time || '').match(/\d+/)?.[0] || 1);
+    const list = votesByDay.get(d) || [];
+    list.push(rec);
+    votesByDay.set(d, list);
+  });
+
+  // 2. 按「第 N 天 + 晝夜」分組時間軸事件（不含時間推進事件，並於每個白天下方附上投票紀錄）
+  if (visibleEvents.length === 0 && votesByDay.size === 0) {
     lines.push('▎ 對局經過');
     lines.push('（尚無時間軸紀錄）');
     return lines.join('\n');
@@ -102,6 +125,7 @@ export function generateBattleReportDraft(params: {
 
   lines.push('▎ 對局經過');
   let lastGroupKey = '';
+  const emittedVoteDays = new Set<number>();
 
   const formatTarget = (target: number | string): string => {
     if (target === 'good') return '[好人]';
@@ -110,9 +134,64 @@ export function generateBattleReportDraft(params: {
     return `@${target}`;
   };
 
+  const appendVotesForDay = (day: number) => {
+    if (emittedVoteDays.has(day)) return;
+    const dayVotes = votesByDay.get(day);
+    if (!dayVotes || dayVotes.length === 0) return;
+    emittedVoteDays.add(day);
+    lines.push('  ──────────');
+    dayVotes.forEach((rec) => {
+      const nomFrom = rec.nominatorSeat != null ? `@${rec.nominatorSeat}` : (rec.nominatorName || '未知');
+      const nomTo = rec.nomineeSeat != null ? `@${rec.nomineeSeat}` : (rec.nomineeName || '未知');
+      const supporterSeats = Object.entries(rec.votes || {})
+        .filter(([, voted]) => Boolean(voted))
+        .map(([uid]) => players.find((p) => p.uid === uid)?.seat)
+        .filter((s): s is number => typeof s === 'number' && s > 0)
+        .sort((a, b) => a - b);
+      const supStr = supporterSeats.length > 0 ? `：${supporterSeats.join(', ')}號` : '';
+      lines.push(`  • [投票] ${nomFrom} → ${nomTo}（${rec.totalVotes ?? 0} 票${supStr}）`);
+    });
+  };
+
+  // 先建立時間軸分組清單，確保「第 N 天 白天」即使沒有其他事件但有投票時也能顯示
+  type GroupBucket = { day: number; phase: 'night' | 'day'; items: ReplayEvent[] };
+  const buckets: GroupBucket[] = [];
+  const bucketMap = new Map<string, GroupBucket>();
+
   visibleEvents.forEach((ev) => {
-    const phaseLabel = ev.timePhase === 'night' ? '黑夜' : '白天';
-    const groupKey = `第 ${ev.dayNumber} 天 ${phaseLabel}`;
+    const key = `${ev.dayNumber}-${ev.timePhase}`;
+    let b = bucketMap.get(key);
+    if (!b) {
+      b = { day: ev.dayNumber, phase: ev.timePhase, items: [] };
+      bucketMap.set(key, b);
+      buckets.push(b);
+    }
+    b.items.push(ev);
+  });
+
+  // 補上只有投票紀錄、沒有其他白天事件的天數
+  Array.from(votesByDay.keys())
+    .sort((a, b) => a - b)
+    .forEach((day) => {
+      const key = `${day}-day`;
+      if (!bucketMap.has(key)) {
+        const b: GroupBucket = { day, phase: 'day', items: [] };
+        bucketMap.set(key, b);
+        // 插在該天黑夜之後，或依天數順序插入
+        const nightIdx = buckets.findIndex((x) => x.day === day && x.phase === 'night');
+        if (nightIdx >= 0) {
+          buckets.splice(nightIdx + 1, 0, b);
+        } else {
+          const nextDayIdx = buckets.findIndex((x) => x.day > day);
+          if (nextDayIdx >= 0) buckets.splice(nextDayIdx, 0, b);
+          else buckets.push(b);
+        }
+      }
+    });
+
+  buckets.forEach((bucket) => {
+    const phaseLabel = bucket.phase === 'night' ? '黑夜' : '白天';
+    const groupKey = `第 ${bucket.day} 天 ${phaseLabel}`;
     if (groupKey !== lastGroupKey) {
       if (lastGroupKey !== '') {
         lines.push('');
@@ -121,37 +200,43 @@ export function generateBattleReportDraft(params: {
       lastGroupKey = groupKey;
     }
 
-    if (ev.type === 'DEATH_TOGGLE') {
-      const isRevive = ev.description?.includes('存活');
-      const seatTag = ev.actorSeat !== null && ev.actorSeat !== undefined ? `@${ev.actorSeat}` : '[說書人]';
-      lines.push(`  • ${isRevive ? '[存活]' : '[死亡]'} : ${seatTag}`);
-      return;
+    bucket.items.forEach((ev) => {
+      if (ev.type === 'DEATH_TOGGLE') {
+        const isRevive = ev.description?.includes('存活');
+        const seatTag = ev.actorSeat !== null && ev.actorSeat !== undefined ? `@${ev.actorSeat}` : '[說書人]';
+        lines.push(`  • ${isRevive ? '[存活]' : '[死亡]'} : ${seatTag}`);
+        return;
+      }
+
+      if (ev.type === 'SITUATION_LOG') {
+        const tags = (ev.targetSeats || []).map((t) => formatTarget(t)).join('、');
+        const prefix = tags ? `${tags} ` : '';
+        lines.push(`  • ${prefix}${ev.description || '（無描述）'}`);
+        return;
+      }
+
+      const actorStr =
+        ev.actorSeat === null || ev.actorSeat === undefined || ev.actorSeat === 'storyteller'
+          ? '[說書人]'
+          : `@${ev.actorSeat}`;
+      const targetsStr =
+        ev.targetSeats && ev.targetSeats.length > 0
+          ? ` → ${ev.targetSeats.map((t) => formatTarget(t)).join('、')}`
+          : '';
+
+      if (ev.type === 'ACTION_LOG' && ev.actionType) {
+        const res = ev.resultText ? `：${ev.resultText}` : '';
+        lines.push(`  • [${ev.actionType}] ${actorStr}${targetsStr}${res}`);
+        return;
+      }
+
+      const descStr = ev.description ? `：${ev.description}` : '';
+      lines.push(`  • ${actorStr}${targetsStr}${descStr}`);
+    });
+
+    if (bucket.phase === 'day') {
+      appendVotesForDay(bucket.day);
     }
-
-    if (ev.type === 'SITUATION_LOG') {
-      const tags = (ev.targetSeats || []).map((t) => formatTarget(t)).join('、');
-      const prefix = tags ? `${tags} ` : '';
-      lines.push(`  • ${prefix}${ev.description || '（無描述）'}`);
-      return;
-    }
-
-    const actorStr =
-      ev.actorSeat === null || ev.actorSeat === undefined || ev.actorSeat === 'storyteller'
-        ? '[說書人]'
-        : `@${ev.actorSeat}`;
-    const targetsStr =
-      ev.targetSeats && ev.targetSeats.length > 0
-        ? ` → ${ev.targetSeats.map((t) => formatTarget(t)).join('、')}`
-        : '';
-
-    if (ev.type === 'ACTION_LOG' && ev.actionType) {
-      const res = ev.resultText ? `：${ev.resultText}` : '';
-      lines.push(`  • [${ev.actionType}] ${actorStr}${targetsStr}${res}`);
-      return;
-    }
-
-    const descStr = ev.description ? `：${ev.description}` : '';
-    lines.push(`  • ${actorStr}${targetsStr}${descStr}`);
   });
 
   return lines.join('\n');

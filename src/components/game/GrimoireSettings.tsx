@@ -569,7 +569,7 @@ export const GrimoireSettings = ({
                 setMissingSeatAlert("所有座位皆已有玩家，無需填入假人。");
               }
             }}
-            className="flex-1 bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold py-2 rounded-lg border border-amber-500/30 text-sm transition-colors shadow"
+            className="flex-1 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold py-2 rounded-lg border border-amber-500/30 text-sm transition-colors shadow"
           >
             假人測試
           </button>
@@ -580,7 +580,7 @@ export const GrimoireSettings = ({
                 const removed = await clearMockPlayers(roomId, players);
                 setMissingSeatAlert(`已清除 ${removed} 位測試假人。`);
               }}
-              className="px-4 bg-slate-900 hover:bg-red-950/70 text-red-300 font-bold py-2 rounded-lg border border-red-500/30 text-sm transition-colors shadow"
+              className="px-4 bg-red-500/15 hover:bg-red-500/25 text-red-300 font-bold py-2 rounded-lg border border-red-500/30 text-sm transition-colors shadow"
             >
               清除假人
             </button>

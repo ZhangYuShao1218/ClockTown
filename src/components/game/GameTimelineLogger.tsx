@@ -35,6 +35,7 @@ import {
   generateBattleReportDraft,
   exportBattleReportPlainText,
   type BattleReportNote,
+  type VoteHistoryRecord,
 } from '../../lib/battleReportUtils';
 
 interface GameTimelineLoggerProps {
@@ -45,6 +46,7 @@ interface GameTimelineLoggerProps {
   players: any[];
   grimoireState?: any;
   grimoireTokens?: Record<string, SeatToken[] | undefined> | null;
+  voteHistory?: VoteHistoryRecord[];
   script?: Script;
   isReplayActive: boolean;
   replayMode?: any;
@@ -111,6 +113,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
   players,
   grimoireState,
   grimoireTokens,
+  voteHistory,
   script,
   isReplayActive,
   replayMode
@@ -737,6 +740,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                 players,
                 grimoireState,
                 grimoireTokens,
+                voteHistory,
                 script,
               });
               const templateLines = templateDraft.split('\n');
@@ -801,7 +805,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
               };
 
               const renderColoredLine = (line: string, keyPrefix: string) => {
-                const tokens = line.split(/(@\d+|#[^\s，。、：；！？（）()\n]+|\[死亡\]|\[存活\]|\[好人\]|\[邪惡\]|\[說書人\]|\[yellow\][\s\S]*?\[\/yellow\]|\[blue\][\s\S]*?\[\/blue\]|\[red\][\s\S]*?\[\/red\])/g);
+                const tokens = line.split(/(@\d+|#[^\s，。、：；！？（）()\n]+|\[投票\]|\[死亡\]|\[存活\]|\[好人\]|\[邪惡\]|\[說書人\]|\[yellow\][\s\S]*?\[\/yellow\]|\[blue\][\s\S]*?\[\/blue\]|\[red\][\s\S]*?\[\/red\])/g);
                 return (
                   <div key={keyPrefix} className="leading-relaxed min-h-[1.25rem]">
                     {tokens.map((tok, i) => {
@@ -818,6 +822,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                         const cls = !role ? 'text-emerald-300 font-bold' : isEvilRole ? 'text-red-400 font-bold' : 'text-blue-300 font-bold';
                         return <span key={i} className={cls}>{roleName}</span>;
                       }
+                      if (tok === '[投票]') return <span key={i} className="text-sky-300 font-bold">[投票]</span>;
                       if (tok === '[死亡]') return <span key={i} className="text-red-400 font-bold">[死亡]</span>;
                       if (tok === '[存活]') return <span key={i} className="text-emerald-300 font-bold">[存活]</span>;
                       if (tok === '[好人]') return <span key={i} className="text-blue-300 font-bold">[好人]</span>;

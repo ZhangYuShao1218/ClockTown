@@ -9,6 +9,7 @@ import { AlertDialog } from "../common/AlertDialog";
 import { VotingOverlay } from "./VotingOverlay";
 import { RoleTooltip } from "../common/RoleTooltip";
 import { SeatTokenModal } from './SeatTokenModal';
+import { resolveFabledRole } from "../../lib/fabled";
 import type { SeatToken } from './SeatTokenModal';
 import { AllRoles } from '../../data/roles';
 import { scriptLogoSrc } from '../../lib/scriptAssets';
@@ -31,6 +32,7 @@ interface CenterStageProps {
   onLeaveRoom: () => void;
   onOpenScriptModal: () => void;
   fabled?: string[];
+  customFabledRule?: string;
   hostPlayer?: any;
   privateNotes?: Record<number, string>;
   isHost?: boolean;
@@ -59,6 +61,7 @@ export const CenterStage = ({
   onOpenScriptModal,
   roomId,
   fabled = [],
+  customFabledRule = '',
   hostPlayer,
   privateNotes,
   isHost = false,
@@ -301,7 +304,7 @@ export const CenterStage = ({
         </BluffsCard>
 
         <FabledCard
-          slots={fabled.map(fId => Object.values(AllRoles).find(r => r.id === fId))}
+          slots={fabled.map(fId => resolveFabledRole(fId, customFabledRule))}
           onHoverRole={setHoveredRoleTooltip}
           activeTab={infoTab}
           hideOnDesktopWhenEmpty
@@ -575,8 +578,8 @@ export const CenterStage = ({
                         </svg>
                       </div>
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center group-hover/token:hidden absolute inset-0">
-                        <span className="text-center font-extrabold leading-none w-[90%] break-all" style={{ fontSize: `calc(${tokenSize * 0.24}px - 1pt)`, color: '#ffffff', WebkitTextStroke: '0.3px #000000', textShadow: '0 1px 3px rgba(0,0,0,0.8)', lineHeight: '1.2' }}>
+                      <div className="w-full h-full flex items-center justify-center group-hover/token:hidden absolute inset-0 px-[2px]">
+                        <span className="text-center font-semibold w-[94%] break-all" style={{ fontSize: `${Math.max(7, Math.round(tokenSize * 0.17 * 10) / 10)}px`, color: '#ffffff', textShadow: '0 1px 2px rgba(0,0,0,0.9)', lineHeight: '1.0', letterSpacing: '-0.05em' }}>
                           {currentTokens[i].content}
                         </span>
                       </div>

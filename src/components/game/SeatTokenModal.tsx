@@ -48,7 +48,7 @@ export const SeatTokenModal: React.FC<SeatTokenModalProps> = ({ isOpen, onClose,
   const [textVal, setTextVal] = useState('');
   const [showRoles, setShowRoles] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
-  const [roleScope, setRoleScope] = useState<'all' | 'script'>('all');
+  const [roleScope, setRoleScope] = useState<'all' | 'script'>(script?.roles?.length ? 'script' : 'all');
 
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -60,8 +60,9 @@ export const SeatTokenModal: React.FC<SeatTokenModalProps> = ({ isOpen, onClose,
     if (!isOpen) {
       setShowRoles(false);
       setRoleSearch('');
+      setRoleScope(script?.roles?.length ? 'script' : 'all');
     }
-  }, [isOpen]);
+  }, [isOpen, script?.roles?.length]);
 
   if (!isOpen) return null;
 
@@ -149,17 +150,17 @@ export const SeatTokenModal: React.FC<SeatTokenModalProps> = ({ isOpen, onClose,
                 <div className="flex rounded-lg border border-amber-900/30 bg-black/40 p-0.5 text-xs font-bold">
                   <button
                     type="button"
-                    onClick={() => setRoleScope('all')}
-                    className={`px-2.5 py-1.5 rounded-md transition-colors ${roleScope === 'all' ? 'bg-amber-600/60 text-white' : 'text-white/50 hover:text-white'}`}
-                  >
-                    全部
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setRoleScope('script')}
                     className={`px-2.5 py-1.5 rounded-md transition-colors ${roleScope === 'script' ? 'bg-amber-600/60 text-white' : 'text-white/50 hover:text-white'}`}
                   >
                     本劇本
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRoleScope('all')}
+                    className={`px-2.5 py-1.5 rounded-md transition-colors ${roleScope === 'all' ? 'bg-amber-600/60 text-white' : 'text-white/50 hover:text-white'}`}
+                  >
+                    全部
                   </button>
                 </div>
               ) : null}
