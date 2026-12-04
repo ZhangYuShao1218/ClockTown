@@ -14,7 +14,12 @@ export const VoteHistoryModal: React.FC<VoteHistoryModalProps> = ({ roomId, isOp
   
   if (!isOpen) return null;
 
-  const history = gameState?.public?.voteHistory || [];
+  const rawHistory = gameState?.public?.voteHistory;
+  const history: any[] = Array.isArray(rawHistory)
+    ? rawHistory.filter(Boolean)
+    : rawHistory && typeof rawHistory === 'object'
+      ? Object.values(rawHistory).filter(Boolean)
+      : [];
 
   return (
     <Modal 
@@ -22,9 +27,14 @@ export const VoteHistoryModal: React.FC<VoteHistoryModalProps> = ({ roomId, isOp
       onClose={onClose} 
       title={<span className="text-amber-500 drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] [text-shadow:_1px_2px_4px_rgba(0,0,0,0.8)]">投票紀錄</span>} 
       maxWidth="max-w-[95vw] sm:max-w-3xl"
+      bodyPad="p-4 sm:p-5"
       noOverlay={true}
+      draggable={true}
+      resizable={true}
+      closeOnBackdropClick={false}
+      showCloseButton={true}
     >
-      <div className="flex flex-col max-h-[72svh] sm:max-h-[60vh] text-lg">
+      <div className="flex flex-col flex-1 min-h-0 max-h-full text-lg">
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
           {history.length === 0 ? (
             <div className="text-center text-white font-serif py-10 tracking-widest text-lg">目前尚無投票紀錄</div>

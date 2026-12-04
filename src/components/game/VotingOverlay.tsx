@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { updateVotingState, updatePlayerVote } from '../../services/roomService';
+import { updateVotingState, updatePlayerVote, addVoteRecord, updateSeatStatus } from '../../services/roomService';
+import { useServerTimeOffset } from '../../hooks/useServerTimeOffset';
+import { formatGameTime } from '../../lib/gameTime';
 import type { VotingState, SeatStatus } from '../../data/types';
 
 interface VotingOverlayProps {
@@ -13,6 +15,7 @@ interface VotingOverlayProps {
   userUid?: string;
   totalSeats: number;
   dayNumber?: number;
+  timePhase?: 'day' | 'night';
 }
 
 export const VotingOverlay: React.FC<VotingOverlayProps> = ({
@@ -24,18 +27,29 @@ export const VotingOverlay: React.FC<VotingOverlayProps> = ({
   getPlayerInSeat,
   userUid,
   totalSeats,
-  dayNumber = 1
+  dayNumber = 0,
+  timePhase = 'day'
 }) => {
   const { phase, nominatorSeat, nomineeSeat, startTime, timePerPlayerMs, votes } = votingState;
-  
+  const safeTotalSeats = Math.max(1, totalSeats);
+  const safeTimePerPlayerMs = typeof timePerPlayerMs === 'number' && timePerPlayerMs > 0 ? timePerPlayerMs : 1250;
+
+  const serverTimeOffset = useServerTimeOffset();
+  const serverOffsetRef = useRef(serverTimeOffset);
+  serverOffsetRef.current = serverTimeOffset;
+
   const [timeSetting, setTimeSetting] = useState<number>(1250); // Default 1.25 second
-  const [currentTime, setCurrentTime] = useState<number>(Date.now());
+  const [currentTime, setCurrentTime] = useState<number>(() => Date.now() + serverTimeOffset);
   const requestRef = useRef<number>(0);
+  const finishedSubmittedRef = useRef<boolean>(false);
   // 本地收合投票面板（避免擋住座位筆記）；換新提名或切換階段時自動展開，避免錯過投票
   const [isPanelHidden, setIsPanelHidden] = useState(false);
 
   useEffect(() => {
     setIsPanelHidden(false);
+    if (phase !== 'voting') {
+      finishedSubmittedRef.current = false;
+    }
   }, [nominatorSeat, nomineeSeat, phase]);
 
   const aliveCount = seats.filter(s => !seatStatus[s]?.isDead).length;
@@ -43,8 +57,9 @@ export const VotingOverlay: React.FC<VotingOverlayProps> = ({
 
   useEffect(() => {
     if (phase === 'voting' && startTime) {
+      setCurrentTime(Date.now() + serverOffsetRef.current);
       const animate = () => {
-        setCurrentTime(Date.now());
+        setCurrentTime(Date.now() + serverOffsetRef.current);
         requestRef.current = requestAnimationFrame(animate);
       };
       requestRef.current = requestAnimationFrame(animate);
@@ -57,105 +72,98 @@ export const VotingOverlay: React.FC<VotingOverlayProps> = ({
   // Compute pointer angle
   let currentAngle = 0;
   let isVotingFinished = false;
-  if (phase === 'voting' && startTime && typeof nomineeSeat === 'number') {
+  if (phase === 'voting' && typeof startTime === 'number' && startTime > 0 && typeof nomineeSeat === 'number') {
     const elapsed = currentTime - startTime;
-    const totalTime = totalSeats * timePerPlayerMs;
-    const startAngle = ((nomineeSeat - 1) / totalSeats) * 360 - 90;
+    const totalTime = safeTotalSeats * safeTimePerPlayerMs;
+    const startAngle = ((nomineeSeat - 1) / safeTotalSeats) * 360 - 90;
     
     if (elapsed >= totalTime) {
       isVotingFinished = true;
       currentAngle = startAngle + 360;
     } else {
-      let currentStep = Math.floor(elapsed / timePerPlayerMs) + 1;
+      let currentStep = Math.floor(elapsed / safeTimePerPlayerMs) + 1;
       if (elapsed < 0) currentStep = 0;
-      currentAngle = startAngle + (currentStep / totalSeats) * 360;
+      currentAngle = startAngle + (currentStep / safeTotalSeats) * 360;
     }
   }
 
   // End voting if finished（指針掃完 → 進入 finished，等待說書人「關閉」或「標記為待處決」）
   useEffect(() => {
-    if (isHost && phase === 'voting' && isVotingFinished) {
-      import('../../services/roomService').then(({ updateVotingState }) => {
-        updateVotingState(roomId, { phase: 'finished' });
-      });
+    if (isHost && phase === 'voting' && isVotingFinished && !finishedSubmittedRef.current) {
+      finishedSubmittedRef.current = true;
+      updateVotingState(roomId, { phase: 'finished' }).catch(console.error);
     }
   }, [isHost, phase, isVotingFinished, roomId]);
 
   const handleStartVoting = () => {
+    finishedSubmittedRef.current = false;
     updateVotingState(roomId, {
       phase: 'voting',
-      startTime: Date.now() + 1000, // Start 1s from now to sync
+      startTime: Date.now() + serverOffsetRef.current + 1000, // Start 1s from now in server time to sync
       timePerPlayerMs: timeSetting
-    });
+    }).catch(console.error);
   };
 
   const saveVoteRecord = () => {
-    import('../../services/roomService').then(({ addVoteRecord, updateSeatStatus }) => {
-      const totalVotes = Object.values(votes || {}).filter(Boolean).length;
+    const totalVotes = Object.values(votes || {}).filter(Boolean).length;
 
-      // 投票正式記錄的當下，才收走「有投處決票」的死亡玩家遺言票。
-      // 說書人事後仍可在座位選單手動恢復。
-      Object.entries(votes || {}).forEach(([uid, v]) => {
-        if (!v) return;
-        const seat = seats.find(s => getPlayerInSeat(s)?.uid === uid);
-        if (seat === undefined) return;
-        const st = seatStatus[seat];
-        if (st?.isDead && st?.hasGhostVote) {
-          updateSeatStatus(roomId, seat, { hasGhostVote: false });
-        }
-      });
-
-      const timeStr = `第 ${dayNumber} 天`;
-      const seatLabel = (seat: number | null | undefined) => {
-        if (seat === null || seat === undefined) return '未知';
-        const p = getPlayerInSeat(seat);
-        return p?.name ? `${String(seat).padStart(2, '0')}. ${p.name}` : `${String(seat).padStart(2, '0')} 號座位`;
-      };
-      addVoteRecord(roomId, {
-        time: timeStr,
-        dayNumber,
-        nominatorSeat,
-        nomineeSeat,
-        nominatorName: seatLabel(nominatorSeat),
-        nomineeName: seatLabel(nomineeSeat),
-        totalVotes,
-        votes: votes || {}
-      });
+    // 投票正式記錄的當下，才收走「有投處決票」的死亡玩家遺言票。
+    // 說書人事後仍可在座位選單手動恢復。
+    Object.entries(votes || {}).forEach(([uid, v]) => {
+      if (!v) return;
+      const seat = seats.find(s => getPlayerInSeat(s)?.uid === uid);
+      if (seat === undefined) return;
+      const st = seatStatus[seat];
+      if (st?.isDead && st?.hasGhostVote) {
+        updateSeatStatus(roomId, seat, { hasGhostVote: false }).catch(console.error);
+      }
     });
+
+    const timeStr = formatGameTime(dayNumber, timePhase);
+    const seatLabel = (seat: number | null | undefined) => {
+      if (seat === null || seat === undefined) return '未知';
+      const p = getPlayerInSeat(seat);
+      return p?.name ? `${String(seat).padStart(2, '0')}. ${p.name}` : `${String(seat).padStart(2, '0')} 號座位`;
+    };
+    addVoteRecord(roomId, {
+      time: timeStr,
+      dayNumber,
+      nominatorSeat,
+      nomineeSeat,
+      nominatorName: seatLabel(nominatorSeat),
+      nomineeName: seatLabel(nomineeSeat),
+      totalVotes,
+      votes: votes || {}
+    }).catch(console.error);
   };
 
   const handleCloseVoting = () => {
     if (phase === 'finished') {
       saveVoteRecord();
     }
-    import('../../services/roomService').then(({ updateVotingState }) => {
-      updateVotingState(roomId, {
-        phase: 'idle',
-        nominatorSeat: null,
-        nomineeSeat: null,
-        startTime: null,
-        votes: {}
-      });
-    });
+    updateVotingState(roomId, {
+      phase: 'idle',
+      nominatorSeat: null,
+      nomineeSeat: null,
+      startTime: null,
+      votes: {}
+    }).catch(console.error);
   };
 
   const markPendingAction = () => {
     if (typeof nomineeSeat === 'number') {
-      import('../../services/roomService').then(({ updateSeatStatus }) => {
-        updateSeatStatus(roomId, nomineeSeat, { pendingExecution: true });
-        handleCloseVoting();
-      });
+      updateSeatStatus(roomId, nomineeSeat, { pendingExecution: true }).catch(console.error);
+      handleCloseVoting();
     }
   };
 
   const handleRevote = () => {
-    import('../../services/roomService').then(({ updateVotingState }) => {
-      updateVotingState(roomId, {
-        phase: 'idle',
-        startTime: null,
-        votes: {}
-      });
-    });
+    finishedSubmittedRef.current = false;
+    updateVotingState(roomId, {
+      phase: 'idle',
+      startTime: null,
+      votes: {}
+    }).catch(console.error);
   };
 
   const userSeat = seats.find(s => getPlayerInSeat(s)?.uid === userUid);
@@ -166,15 +174,15 @@ export const VotingOverlay: React.FC<VotingOverlayProps> = ({
   // Calculate if player's vote is locked
   let isLocked = false;
   if (phase === 'finished') isLocked = true;
-  if (phase === 'voting' && startTime && userSeat !== undefined && typeof nomineeSeat === 'number') {
-    const elapsed = Date.now() - startTime;
+  if (phase === 'voting' && typeof startTime === 'number' && startTime > 0 && userSeat !== undefined && typeof nomineeSeat === 'number') {
+    const elapsed = currentTime - startTime;
     
     // Find distance from nomineeSeat to userSeat (clockwise)
     let seatsPassed = userSeat - nomineeSeat;
-    if (seatsPassed <= 0) seatsPassed += totalSeats;
-    if (userSeat === nomineeSeat) seatsPassed = totalSeats; // Nominee is the VERY LAST person to vote!
+    if (seatsPassed <= 0) seatsPassed += safeTotalSeats;
+    if (userSeat === nomineeSeat) seatsPassed = safeTotalSeats; // Nominee is the VERY LAST person to vote!
 
-    const timeForUser = seatsPassed * timePerPlayerMs;
+    const timeForUser = (seatsPassed - 1) * safeTimePerPlayerMs + Math.max(safeTimePerPlayerMs * 0.5, safeTimePerPlayerMs - 500);
     if (elapsed >= timeForUser) {
       isLocked = true;
     }
@@ -233,7 +241,7 @@ export const VotingOverlay: React.FC<VotingOverlayProps> = ({
           className={`absolute left-1/2 top-1/2 w-auto max-w-none origin-[50%_20%] object-contain z-0 opacity-90 drop-shadow-md ${isPanelHidden ? 'invisible' : ''}`}
           style={{ 
             height: `${blueHeight}%`,
-            transform: `translate(-50%, -20%) rotate(${(((nominatorSeat - 1) / totalSeats) * 360) + 180}deg)`
+            transform: `translate(-50%, -20%) rotate(${(((nominatorSeat - 1) / safeTotalSeats) * 360) + 180}deg)`
           }}
           alt="pointer"
         />
@@ -246,8 +254,8 @@ export const VotingOverlay: React.FC<VotingOverlayProps> = ({
           className={`absolute left-1/2 top-1/2 w-auto max-w-none origin-[50%_20%] object-contain z-10 drop-shadow-md ${isPanelHidden ? 'invisible' : ''}`}
           style={{ 
             height: `${redHeight}%`,
-            transform: `translate(-50%, -20%) rotate(${(phase === 'voting' && startTime ? currentAngle : ((((typeof nomineeSeat === 'number' ? nomineeSeat : nominatorSeat) - 1) / totalSeats) * 360 - 90)) + 270}deg)`,
-            transition: phase === 'voting' ? `transform ${Math.max(timePerPlayerMs * 0.5, timePerPlayerMs - 500)}ms ease-in-out` : 'none'
+            transform: `translate(-50%, -20%) rotate(${(phase === 'voting' && startTime ? currentAngle : ((((typeof nomineeSeat === 'number' ? nomineeSeat : nominatorSeat) - 1) / safeTotalSeats) * 360 - 90)) + 270}deg)`,
+            transition: phase === 'voting' ? `transform ${Math.max(safeTimePerPlayerMs * 0.5, safeTimePerPlayerMs - 500)}ms ease-in-out` : 'none'
           }}
           alt="pointer"
         />

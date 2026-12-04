@@ -1,5 +1,6 @@
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { useSeatLayout } from "../../hooks/useSeatLayout";
+import { useServerTimeOffset } from "../../hooks/useServerTimeOffset";
 import type { Script } from "../../data/types";
 import { RoleIcon } from "../common/RoleIcon";
 import { RoleSelectionModal } from "./RoleSelectionModal";
@@ -40,6 +41,7 @@ interface CenterStageProps {
   seatStatus?: Record<number, import('../../data/types').SeatStatus>;
   votingState?: import('../../data/types').VotingState;
   dayNumber?: number;
+  timePhase?: 'day' | 'night';
   seatTokens?: Record<number, SeatToken[]>;
   highlightedSeats?: number[];
   replayActorSeat?: number | null;
@@ -68,7 +70,8 @@ export const CenterStage = ({
   isReplayActive = false,
   seatStatus = {},
   votingState,
-  dayNumber = 1,
+  dayNumber = 0,
+  timePhase = 'day',
   seatTokens = {},
   highlightedSeats = [],
   replayActorSeat = null,
@@ -230,11 +233,15 @@ export const CenterStage = ({
   const totalSeats = seats.length;
 
   // 處決投票指針掃過時的座位光暈：指到誰、誰藍光；指針掃過鎖定後、改黑光
-  const [voteTick, setVoteTick] = useState(Date.now());
+  const serverTimeOffset = useServerTimeOffset();
+  const serverOffsetRef = useRef(serverTimeOffset);
+  serverOffsetRef.current = serverTimeOffset;
+  const [voteTick, setVoteTick] = useState(() => Date.now() + serverTimeOffset);
   useEffect(() => {
     if (votingState?.phase !== 'voting' || !votingState?.startTime) return;
+    setVoteTick(Date.now() + serverOffsetRef.current);
     let raf = 0;
-    const tick = () => { setVoteTick(Date.now()); raf = requestAnimationFrame(tick); };
+    const tick = () => { setVoteTick(Date.now() + serverOffsetRef.current); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [votingState?.phase, votingState?.startTime]);
@@ -242,6 +249,8 @@ export const CenterStage = ({
   const getSeatVoteGlow = (seatIndex: number): 'active' | 'locked' | 'nominee' | null => {
     if (!votingState || typeof votingState.nomineeSeat !== 'number') return null;
     const { phase, nomineeSeat, startTime, timePerPlayerMs } = votingState;
+    const safeTimePerPlayerMs = typeof timePerPlayerMs === 'number' && timePerPlayerMs > 0 ? timePerPlayerMs : 1250;
+    const safeTotalSeats = Math.max(1, totalSeats);
     const isNominee = seatIndex === nomineeSeat;
     if (phase === 'finished') return 'locked';
     if (phase !== 'voting' || !startTime) {
@@ -250,12 +259,13 @@ export const CenterStage = ({
     }
     // 跟 VotingOverlay 的 isLocked 算法一致：從被提名人開始往後數，被提名人自己最後一個投
     let seatsPassed = seatIndex - nomineeSeat;
-    if (seatsPassed <= 0) seatsPassed += totalSeats;
-    if (isNominee) seatsPassed = totalSeats;
+    if (seatsPassed <= 0) seatsPassed += safeTotalSeats;
+    if (isNominee) seatsPassed = safeTotalSeats;
     const elapsed = voteTick - startTime;
-    const lockTime = seatsPassed * timePerPlayerMs;
+    const transitionMs = Math.max(safeTimePerPlayerMs * 0.5, safeTimePerPlayerMs - 500);
+    const lockTime = (seatsPassed - 1) * safeTimePerPlayerMs + transitionMs;
     if (elapsed >= lockTime) return 'locked';
-    const currentStep = Math.max(0, Math.floor(elapsed / timePerPlayerMs) + 1);
+    const currentStep = Math.max(0, Math.floor(elapsed / safeTimePerPlayerMs) + 1);
     if (seatsPassed === currentStep) return 'active';
     // 被提名人輪到他投票前，持續保持紅色光暈；輪到他時上面已經回傳 'active'（藍色）
     return isNominee ? 'nominee' : null;
@@ -346,6 +356,7 @@ export const CenterStage = ({
                 userUid={userUid}
                 totalSeats={totalSeats}
                 dayNumber={dayNumber}
+                timePhase={timePhase}
               />
             )}
 
