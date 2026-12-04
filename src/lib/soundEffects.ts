@@ -10,11 +10,13 @@
 const SOUND_MUTE_KEY = "botc_sound_muted";
 
 let sharedAudioCtx: AudioContext | null = null;
+let masterGain: GainNode | null = null;
 const activeAudios = new Set<HTMLAudioElement>();
 const missingAudioUrls = new Set<string>();
 let playGeneration = 0;
 let lastTriggerAt = 0;
 let lastTriggerType = "";
+let unlockListenerAttached = false;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -22,6 +24,7 @@ function getAudioContext(): AudioContext | null {
   if (!AudioCtx) return null;
   if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
     sharedAudioCtx = new AudioCtx();
+    masterGain = null;
   }
   if (sharedAudioCtx.state === "suspended") {
     sharedAudioCtx.resume().catch(() => {});
@@ -29,7 +32,50 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-/** 立即停止當前正在播放的所有音效（直接關閉 AudioContext 與暫停所有 Audio） */
+function getMasterGain(ctx: AudioContext): GainNode {
+  if (!masterGain || masterGain.context !== ctx) {
+    masterGain = ctx.createGain();
+    masterGain.connect(ctx.destination);
+  }
+  return masterGain;
+}
+
+/**
+ * 在首次使用者互動時預先解鎖 AudioContext，且之後不再 close 它（改以替換 masterGain 靜音），
+ * 確保即使分頁未 Focus（背景分頁／切換到其他視窗），音效依然能正常播放。
+ */
+function attachAudioUnlockListener(): void {
+  if (typeof window === "undefined" || unlockListenerAttached) return;
+  unlockListenerAttached = true;
+
+  const unlock = () => {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    try {
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      // 忽略
+    }
+    if (ctx.state === "running") {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+    }
+  };
+
+  window.addEventListener("pointerdown", unlock, true);
+  window.addEventListener("keydown", unlock, true);
+}
+
+attachAudioUnlockListener();
+
+/** 立即停止當前正在播放的所有音效（保留已解鎖的 AudioContext，改以斷開 masterGain 靜音） */
 export function stopCurrentSound(): void {
   playGeneration++;
 
@@ -44,14 +90,13 @@ export function stopCurrentSound(): void {
   });
   activeAudios.clear();
 
-  if (sharedAudioCtx) {
-    const ctxToClose = sharedAudioCtx;
-    sharedAudioCtx = null;
+  if (masterGain) {
     try {
-      ctxToClose.close().catch(() => {});
+      masterGain.disconnect();
     } catch {
       // 忽略
     }
+    masterGain = null;
   }
 }
 
@@ -91,8 +136,12 @@ async function tryPlayAudioFile(url: string, gen: number, volume = 0.65): Promis
       activeAudios.delete(audio);
     };
     return true;
-  } catch {
-    missingAudioUrls.add(url);
+  } catch (err) {
+    const errName = (err as { name?: string } | null)?.name;
+    // NotAllowedError 代表瀏覽器暫時擋自動播放（例如未聚焦），不應永久標記為缺檔
+    if (errName !== "NotAllowedError") {
+      missingAudioUrls.add(url);
+    }
     return false;
   }
 }
@@ -101,11 +150,12 @@ async function tryPlayAudioFile(url: string, gen: number, volume = 0.65): Promis
 function synthSoftBell(baseFreq: number, strikes: number, intervalSec: number, vol = 0.45): void {
   const ctx = getAudioContext();
   if (!ctx) return;
+  const output = getMasterGain(ctx);
 
   const masterFilter = ctx.createBiquadFilter();
   masterFilter.type = "lowpass";
   masterFilter.frequency.setValueAtTime(1200, ctx.currentTime);
-  masterFilter.connect(ctx.destination);
+  masterFilter.connect(output);
 
   const strike = (startTime: number, ampScale: number) => {
     const partials = [
@@ -138,6 +188,7 @@ function synthSoftBell(baseFreq: number, strikes: number, intervalSec: number, v
 function synthSoftDawnChime(): void {
   const ctx = getAudioContext();
   if (!ctx) return;
+  const output = getMasterGain(ctx);
 
   const notes = [293.66, 369.99, 440.0, 587.33];
   const now = ctx.currentTime;
@@ -151,7 +202,7 @@ function synthSoftDawnChime(): void {
     gain.gain.exponentialRampToValueAtTime(0.18, start + 0.05);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 2.2);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(output);
     osc.start(start);
     osc.stop(start + 2.25);
   });
