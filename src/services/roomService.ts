@@ -1,6 +1,7 @@
 import { set, get, update, serverTimestamp } from "firebase/database";
 import { nref } from "./firebase";
 import { deleteRoom, writeRoomIndex } from "./roomIndexService";
+import { formatGameTime } from "../lib/gameTime";
 
 const generateRoomId = () => {
   return Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -55,6 +56,9 @@ export const createRoom = async (hostId: string, hostName: string, hostAvatarUrl
     public: {
       status: "lobby", // lobby, playing, finished
       phase: "setup", 
+      dayNumber: 0,
+      timePhase: "day",
+      isNight: false,
       hostId: hostId,
       scriptId: "trouble_brewing",
       customScript: null,
@@ -426,7 +430,7 @@ export const distributeRoles = async (roomId: string, players: Record<string, an
   // 記錄復盤事件
   import("./replayService").then(({ recordReplayEvent }) => {
     recordReplayEvent(roomId, {
-      dayNumber: 1,
+      dayNumber: 0,
       timePhase: 'day',
       type: 'ROLE_ASSIGNED',
       title: '說書人分配角色',
@@ -465,19 +469,20 @@ export const updateSeatStatus = async (roomId: string, seatIndex: number, status
       const seatLabel = String(seatIndex).padStart(2, '0');
       const player = Object.values(players).find((p: any) => p?.seat === seatIndex) as any;
       const name = player?.name || `${seatLabel} 號座位`;
-      const day = pub.dayNumber || 1;
+      const day = pub.dayNumber ?? 0;
       const isNight = pub.timePhase === 'night';
-      const phaseText = isNight ? '黑夜' : '白天';
+      const currentPhase: 'day' | 'night' = isNight ? 'night' : 'day';
+      const timeLabel = formatGameTime(day, currentPhase);
       recordReplayEvent(roomId, {
         dayNumber: day,
-        timePhase: isNight ? 'night' : 'day',
+        timePhase: currentPhase,
         type: 'DEATH_TOGGLE',
         title: status.isDead
-          ? `${seatLabel}. ${name} 於第 ${day} 天${phaseText}死亡`
+          ? `${seatLabel}. ${name} 於${timeLabel}死亡`
           : `${seatLabel}. ${name} 復活`,
         description: status.isDead
-          ? `${seatLabel}. ${name} 於第 ${day} 天${phaseText}死亡。`
-          : `${seatLabel}. ${name} 於第 ${day} 天${phaseText}被標記為存活。`,
+          ? `${seatLabel}. ${name} 於${timeLabel}死亡。`
+          : `${seatLabel}. ${name} 於${timeLabel}被標記為存活。`,
         // 死亡：復盤時以紅框強調該座位（與行動者同色），標籤寫「死亡」
         ...(status.isDead ? { actorSeat: seatIndex, highlightedSeats: [seatIndex] } : {}),
       }).catch(console.error);
@@ -485,13 +490,13 @@ export const updateSeatStatus = async (roomId: string, seatIndex: number, status
       postTownSquareAnnouncement(
         roomId,
         status.isDead
-          ? `${seatLabel}. ${name} 於第 ${day} 天${phaseText}死亡`
-          : `${seatLabel}. ${name} 於第 ${day} 天${phaseText}被標記為存活`,
+          ? `${seatLabel}. ${name} 於${timeLabel}死亡`
+          : `${seatLabel}. ${name} 於${timeLabel}被標記為存活`,
         'death',
         {
           name: `${seatLabel}. ${name}`,
           day,
-          phase: isNight ? 'night' : 'day',
+          phase: currentPhase,
           dead: !!status.isDead,
         },
       ).catch(console.error);
@@ -542,20 +547,22 @@ export const updateGameTime = async (roomId: string, dayNumber: number, timePhas
     [`rooms/${roomId}/public/isNight`]: timePhase === 'night' 
   });
 
+  const timeLabel = formatGameTime(dayNumber, timePhase);
+
   // 記錄復盤事件
   import("./replayService").then(({ recordReplayEvent }) => {
     recordReplayEvent(roomId, {
       dayNumber,
       timePhase,
       type: 'PHASE_CHANGE',
-      title: `進入第 ${dayNumber} 天 - ${timePhase === 'night' ? '黑夜' : '白天'}`,
-      description: `時間推進至第 ${dayNumber} 天 (${timePhase === 'night' ? '黑夜行動' : '白天公聊'})。`
+      title: `進入${timeLabel}`,
+      description: `時間推進至${timeLabel} (${timePhase === 'night' ? '黑夜行動' : '白天公聊'})。`
     }).catch(console.error);
   });
 
   postTownSquareAnnouncement(
     roomId,
-    `時間推進至，第 ${dayNumber} 天，${timePhase === 'night' ? '黑夜' : '白天'}`,
+    `時間推進至，${timeLabel}`,
     'time',
     { day: dayNumber, phase: timePhase },
   ).catch(console.error);

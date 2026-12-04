@@ -27,6 +27,7 @@ import {
   type ReplayEvent
 } from '../../services/replayService';
 import { updateGameTime, saveBattleReport } from '../../services/roomService';
+import { formatGameTime, getNextGameTime, getPrevGameTime } from '../../lib/gameTime';
 import { AllRoles } from '../../data/roles';
 import type { Script } from '../../data/types';
 import type { SeatToken } from './SeatTokenModal';
@@ -234,18 +235,28 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
     );
   };
 
+  const formatSeatWithRole = (seatNum: number) => {
+    const roleId = grimoireState?.[String(seatNum)]?.roleId;
+    const role = roleId ? findRoleByNameOrId(roleId, script) : undefined;
+    return role?.name ? `${seatNum}號 [${role.name}]` : `${seatNum}號`;
+  };
+
   const formatTargetLabel = (targets: TargetType[]) => {
     return targets.map(t => {
       if (t === 'good') return '善';
       if (t === 'evil') return '邪';
       if (t === 'storyteller') return '說';
-      return `${t}號`;
+      return formatSeatWithRole(t);
     }).join('、');
   };
 
   // Submit Action Record
   const handleAddStructuredRecord = async () => {
-    const actorLabel = actorSeat === 'storyteller' ? '說書人' : actorSeat === 'all' ? '全體玩家' : `${actorSeat} 號`;
+    const actorLabel = actorSeat === 'storyteller'
+      ? '說書人'
+      : actorSeat === 'all'
+        ? '全體玩家'
+        : formatSeatWithRole(Number(actorSeat));
     const targetLabel = targetSeats.length > 0 ? formatTargetLabel(targetSeats) : '';
     
     const title = `${actorLabel} ${actionType}${targetLabel ? ` ➔ ${targetLabel}` : ''}`;
@@ -379,28 +390,33 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
       {/* 1. 原先時間顯示與切換 (100% 完整還原原版尺寸與樣式) */}
       <div className="p-4 bg-white/5 border-b border-white/10 shrink-0 flex flex-col items-center justify-center">
         <div className="text-2xl font-bold tracking-widest text-stone-300 drop-shadow-sm flex items-center mb-5 mt-2">
-          第 <span className="font-sans mx-2 text-3xl text-white">{dayNumber}</span> 天 - 
-          <span className={`ml-2 ${timePhase === 'night' ? 'text-indigo-400 drop-shadow-[0_0_8px_rgba(129,140,248,0.5)]' : 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]'}`}>
-            {timePhase === 'night' ? '黑夜' : '白天'}
-          </span>
+          {dayNumber <= 0 && timePhase === 'day' ? (
+            <span className="text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]">黎明日</span>
+          ) : (
+            <>
+              第 <span className="font-sans mx-2 text-3xl text-white">{dayNumber}</span>
+              <span className={`ml-1 ${timePhase === 'night' ? 'text-indigo-400 drop-shadow-[0_0_8px_rgba(129,140,248,0.5)]' : 'text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]'}`}>
+                {timePhase === 'night' ? '夜' : '日'}
+              </span>
+            </>
+          )}
         </div>
         
         <div className="w-full flex gap-4">
           <button 
             onClick={() => {
-              if (dayNumber === 1 && timePhase === 'day') return;
-              if (timePhase === 'night') updateGameTime(roomId, dayNumber, 'day');
-              else updateGameTime(roomId, Math.max(1, dayNumber - 1), 'night');
+              const prev = getPrevGameTime(dayNumber, timePhase);
+              if (prev) updateGameTime(roomId, prev.dayNumber, prev.timePhase);
             }}
-            disabled={dayNumber === 1 && timePhase === 'day'}
+            disabled={dayNumber <= 0 && timePhase === 'day'}
             className="flex-1 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white/80 hover:text-white font-bold tracking-widest transition-colors disabled:opacity-30 disabled:cursor-not-allowed shadow-sm text-base"
           >
             上一個
           </button>
           <button 
             onClick={() => {
-              if (timePhase === 'day') updateGameTime(roomId, dayNumber, 'night');
-              else updateGameTime(roomId, dayNumber + 1, 'day');
+              const next = getNextGameTime(dayNumber, timePhase);
+              updateGameTime(roomId, next.dayNumber, next.timePhase);
             }}
             className="flex-1 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white/80 hover:text-white font-bold tracking-widest transition-colors shadow-sm text-base"
           >
@@ -719,7 +735,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                           onDelete={() => { if (ev.id) deleteReplayEvent(roomId, ev.id); }}
                         >
                           <span className="font-bold text-amber-400 font-mono text-xs">
-                            #{idx + 1} 第 {ev.dayNumber} 天 ({ev.timePhase === 'night' ? '黑夜' : '白天'})
+                            #{idx + 1} {formatGameTime(ev.dayNumber ?? 0, ev.timePhase || 'day')}
                           </span>
                           <div className="font-bold text-base text-white whitespace-pre-line mt-1">{ev.title}</div>
                           {ev.description && ev.description !== ev.title && (
@@ -786,12 +802,26 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                 setDropAfterIndex(null);
               };
 
-              const renderSeatLabel = (seatNum: number, name?: string, key?: number) => (
-                <span key={key} className="font-bold">
-                  <span className="text-amber-300">{seatNum}號{name ? ' - ' : ''}</span>
-                  {name && <span className="text-white">{name}</span>}
-                </span>
-              );
+              const renderSeatLabel = (seatNum: number, name?: string, key?: number) => {
+                const roleId = grimoireState?.[String(seatNum)]?.roleId;
+                const role = roleId ? findRoleByNameOrId(roleId, script) : undefined;
+                if (role?.name) {
+                  const isEvilRole = role.type === 'minion' || role.type === 'demon';
+                  const roleCls = isEvilRole ? 'text-red-400' : 'text-blue-300';
+                  return (
+                    <span key={key} className="font-bold">
+                      <span className="text-amber-300">{seatNum}號 </span>
+                      <span className={roleCls}>[{role.name}]</span>
+                    </span>
+                  );
+                }
+                return (
+                  <span key={key} className="font-bold">
+                    <span className="text-amber-300">{seatNum}號{name ? ' - ' : ''}</span>
+                    {name && <span className="text-white">{name}</span>}
+                  </span>
+                );
+              };
 
               const renderYellowSeatTag = (raw: string, key: number) => {
                 const m = /^(\d+號(?:\s*-\s*)?)([\s\S]*)$/.exec(raw);
@@ -906,7 +936,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                   out.push(line);
                   notesAtIndex(idx).forEach((n) => out.push(n.text));
                 });
-                return exportBattleReportPlainText(out.join('\n'), players);
+                return exportBattleReportPlainText(out.join('\n'), players, grimoireState, script);
               };
 
               return (
@@ -991,7 +1021,9 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                       <div className="absolute bottom-full left-2 right-2 mb-1 z-50 bg-slate-900 border border-slate-600 rounded-lg shadow-2xl p-2 grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto custom-scrollbar">
                         {seats.map((s) => {
                           const p = players.find((pl: any) => pl.seat === s);
-                          const label = p?.name ? `${s}號 - ${p.name}` : `${s}號`;
+                          const roleId = grimoireState?.[String(s)]?.roleId;
+                          const role = roleId ? findRoleByNameOrId(roleId, script) : undefined;
+                          const label = role?.name ? `${s}號 [${role.name}]` : (p?.name ? `${s}號 - ${p.name}` : `${s}號`);
                           const tag = `[yellow]${label}[/yellow]`;
                           return (
                             <button

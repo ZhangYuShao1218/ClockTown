@@ -15,6 +15,7 @@ import {
   type CustomChannel,
 } from '../../services/chatService';
 import { CreateChannelModal } from './CreateChannelModal';
+import { formatGameTime } from '../../lib/gameTime';
 
 interface ChatProps {
   roomId: string;
@@ -464,7 +465,6 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
                 info: 'bg-white/10 border-white/25 text-white/80',
               };
               const NAME_CLS = 'text-emerald-300 font-extrabold';
-              const phaseTxt = (p: string) => (p === 'night' ? '黑夜' : '白天');
               const phaseCls = (p: string) => (p === 'night' ? 'text-indigo-300 font-extrabold' : 'text-orange-300 font-extrabold');
               // 只替「名字」換色，前面的「NN. 」座位編號維持原本顏色
               const renderSeatName = (label: string) => {
@@ -474,12 +474,14 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
               };
 
               let body: React.ReactNode = msg.text;
-              if (msg.kind === 'time' && msg.day) {
-                body = <>時間推進至，第 {msg.day} 天，<span className={phaseCls(msg.phase)}>{phaseTxt(msg.phase)}</span></>;
+              if (msg.kind === 'time' && msg.day !== undefined) {
+                const timeLabel = formatGameTime(msg.day, msg.phase === 'night' ? 'night' : 'day');
+                body = <>時間推進至，<span className={phaseCls(msg.phase)}>{timeLabel}</span></>;
               } else if (msg.kind === 'nomination' && msg.nominator) {
                 body = <>{renderSeatName(msg.nominator)} 提名 {renderSeatName(msg.nominee)}，{msg.count ?? 0} 票</>;
               } else if (msg.kind === 'death' && msg.name) {
-                body = <>{renderSeatName(msg.name)} 於第 {msg.day} 天<span className={phaseCls(msg.phase)}>{phaseTxt(msg.phase)}</span>{msg.dead ? '死亡' : '被標記為存活'}</>;
+                const timeLabel = formatGameTime(msg.day ?? 0, msg.phase === 'night' ? 'night' : 'day');
+                body = <>{renderSeatName(msg.name)} 於<span className={phaseCls(msg.phase)}>{timeLabel}</span>{msg.dead ? '死亡' : '被標記為存活'}</>;
               }
               return (
                 <div key={msg.id} className="flex justify-center my-1">

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getGameReplay, type GameReplay, type ReplayEvent } from '../../services/replayService';
 import { AllRoles } from '../../data/roles';
 import { RoleIcon } from '../common/RoleIcon';
+import { formatGameTime } from '../../lib/gameTime';
 
 export const ReplayViewer: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -149,7 +150,7 @@ export const ReplayViewer: React.FC = () => {
         <div className="flex items-center gap-3">
           <div className="text-right">
             <div className="text-xs text-amber-400 font-bold">
-              第 {currentEvent.dayNumber} 天 - {currentEvent.timePhase === 'night' ? '黑夜' : '白天'}
+              {formatGameTime(currentEvent.dayNumber ?? 0, currentEvent.timePhase || 'day')}
             </div>
             <div className="text-[11px] text-slate-400 font-mono">
               進度：{currentStepIndex + 1} / {replay.timeline.length}
@@ -168,7 +169,7 @@ export const ReplayViewer: React.FC = () => {
           <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-black/70 border border-white/20 px-3 py-1.5 rounded-lg backdrop-blur-md">
             <span className={`w-3 h-3 rounded-full ${currentEvent.timePhase === 'night' ? 'bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,1)]' : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,1)]'}`} />
             <span className="text-sm font-bold tracking-wider text-white">
-              第 {currentEvent.dayNumber} 天 ({currentEvent.timePhase === 'night' ? '黑夜階段' : '白天公聊'})
+              {formatGameTime(currentEvent.dayNumber ?? 0, currentEvent.timePhase || 'day')} ({currentEvent.timePhase === 'night' ? '黑夜階段' : '白天公聊'})
             </span>
           </div>
 
@@ -375,7 +376,7 @@ export const ReplayViewer: React.FC = () => {
                       #{idx + 1} {ev.title}
                     </span>
                     <span className="text-[10px] text-slate-500">
-                      第{ev.dayNumber}天
+                      {formatGameTime(ev.dayNumber ?? 0, ev.timePhase || 'day')}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400 line-clamp-2">

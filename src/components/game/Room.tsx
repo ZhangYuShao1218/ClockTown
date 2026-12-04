@@ -255,9 +255,9 @@ export const Room = () => {
     navigate('/');
   };
 
-  const dayNumber = gameState?.public?.dayNumber || 1;
+  const dayNumber = gameState?.public?.dayNumber ?? 0;
   const timePhase: 'day' | 'night' = gameState?.public?.timePhase || (gameState?.public?.isNight ? 'night' : 'day');
-  const currentDayNumber = isReplayActive ? (replayMode?.dayNumber || 1) : dayNumber;
+  const currentDayNumber = isReplayActive ? (replayMode?.dayNumber ?? 0) : dayNumber;
   const currentTimePhase = isReplayActive ? (replayMode?.timePhase || 'day') : timePhase;
   const currentIsNight = currentTimePhase === 'night';
 
@@ -500,6 +500,7 @@ export const Room = () => {
             seatStatus={isReplayActive ? (replaySnapshot?.seatStatus || {}) : (gameState?.public?.seatStatus || {})}
             votingState={gameState?.public?.votingState}
             dayNumber={currentDayNumber}
+            timePhase={currentTimePhase}
             highlightedSeats={replayMode?.highlightedSeats || []}
             replayActorSeat={replayMode?.actorSeat ?? null}
             replayTargetSeats={replayMode?.targetSeats || []}
@@ -708,7 +709,7 @@ export const Room = () => {
                     players={Object.entries(players).map(([uid_str, p]: [string, any]) => ({ uid: uid_str, ...p }))}
                     grimoireState={gameState.private?.grimoire}
                     grimoireTokens={gameState.private?.grimoireTokens?.[gameState?.public?.hostId]}
-                    voteHistory={gameState?.public?.voteHistory || []}
+                    voteHistory={Array.isArray(gameState?.public?.voteHistory) ? gameState.public.voteHistory.filter(Boolean) : Object.values(gameState?.public?.voteHistory || {}).filter(Boolean)}
                     script={currentScript}
                     isReplayActive={isReplayActive}
                     replayMode={replayMode}

@@ -216,7 +216,7 @@ export const startRoomReplay = async (roomId: string) => {
     // If no timeline events exist yet, create a baseline snapshot event
     const snap = await captureBoardSnapshot(roomId);
     await recordReplayEvent(roomId, {
-      dayNumber: 1,
+      dayNumber: 0,
       timePhase: 'day',
       type: 'GAME_START',
       title: '遊戲初始配置',
@@ -249,7 +249,7 @@ export const setRoomReplayStep = async (roomId: string, stepIndex: number, timel
       eventType: event.type || '',
       actorSeat: typeof event.actorSeat === 'number' ? event.actorSeat : null,
       targetSeats: event.targetSeats || [],
-      dayNumber: event.dayNumber || 1,
+      dayNumber: event.dayNumber ?? 0,
       timePhase: event.timePhase || 'day',
       highlightedSeats: event.highlightedSeats || [],
       snapshot: event.snapshot || null

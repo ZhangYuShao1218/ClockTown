@@ -2,6 +2,7 @@ import { AllRoles } from '../data/roles';
 import type { Role, Script } from '../data/types';
 import type { ReplayEvent } from '../services/replayService';
 import type { SeatToken } from '../components/game/SeatTokenModal';
+import { formatGameTime } from './gameTime';
 
 export interface ReportPlayerInfo {
   uid?: string;
@@ -106,11 +107,18 @@ export function generateBattleReportDraft(params: {
   const visibleEvents = events.filter((ev) => ev.type !== 'PHASE_CHANGE');
 
   // 依 dayNumber 分組投票紀錄
+  const safeVoteHistory = Array.isArray(voteHistory)
+    ? voteHistory.filter(Boolean)
+    : voteHistory && typeof voteHistory === 'object'
+      ? (Object.values(voteHistory) as VoteHistoryRecord[]).filter(Boolean)
+      : [];
   const votesByDay = new Map<number, VoteHistoryRecord[]>();
-  voteHistory.forEach((rec) => {
+  safeVoteHistory.forEach((rec) => {
     const d = typeof rec.dayNumber === 'number'
       ? rec.dayNumber
-      : Number((rec.time || '').match(/\d+/)?.[0] || 1);
+      : rec.time === '黎明日'
+        ? 0
+        : Number((rec.time || '').match(/\d+/)?.[0] ?? 0);
     const list = votesByDay.get(d) || [];
     list.push(rec);
     votesByDay.set(d, list);
@@ -190,8 +198,7 @@ export function generateBattleReportDraft(params: {
     });
 
   buckets.forEach((bucket) => {
-    const phaseLabel = bucket.phase === 'night' ? '黑夜' : '白天';
-    const groupKey = `第 ${bucket.day} 天 ${phaseLabel}`;
+    const groupKey = formatGameTime(bucket.day, bucket.phase);
     if (groupKey !== lastGroupKey) {
       if (lastGroupKey !== '') {
         lines.push('');
@@ -247,11 +254,18 @@ export function generateBattleReportDraft(params: {
  */
 export function exportBattleReportPlainText(
   rawText: string,
-  players: ReportPlayerInfo[]
+  players: ReportPlayerInfo[],
+  grimoireState?: Record<string, { roleId?: string }>,
+  script?: Script
 ): string {
   return rawText
     .replace(/@(\d+)/g, (_, numStr) => {
       const seatNum = Number(numStr);
+      const roleId = grimoireState?.[String(seatNum)]?.roleId;
+      const role = roleId ? findRoleByNameOrId(roleId, script) : undefined;
+      if (role?.name) {
+        return `${seatNum}號 [${role.name}]`;
+      }
       const p = players.find((pl) => pl.seat === seatNum);
       return p?.name ? `${seatNum}號 - ${p.name}` : `${seatNum}號`;
     })
