@@ -86,3 +86,14 @@ export const EldritchEyeIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) 
     <ellipse cx="12" cy="12" rx="1.6" ry="3.2" fill="currentColor" />
   </svg>
 );
+
+/** 古老魔典（魔典快照） */
+export const GrimoireTomeIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M5 4.5A2.5 2.5 0 017.5 2H19v17H7.5A2.5 2.5 0 005 21.5V4.5z" />
+    <path d="M5 19.5A2.5 2.5 0 017.5 17H19v4.5H7.5A2.5 2.5 0 015 19.5z" />
+    <path d="M8.5 2v15" strokeOpacity="0.55" />
+    <path d="M10.2 9.5s1.5-2.2 3.8-2.2 3.8 2.2 3.8 2.2-1.5 2.2-3.8 2.2-3.8-2.2-3.8-2.2z" />
+    <circle cx="14" cy="9.5" r="0.9" fill="currentColor" />
+  </svg>
+);

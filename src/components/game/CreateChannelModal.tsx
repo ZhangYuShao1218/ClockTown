@@ -17,7 +17,7 @@ interface CreateChannelModalProps {
 }
 
 const formatPlayerLabel = (p: ChannelPlayerOption): string =>
-  p.seat != null ? `${p.seat}號 ${p.name}` : `旁觀者 ${p.name}`;
+  p.seat != null ? `${p.seat}號 ${p.name || '未命名玩家'}` : `旁觀者 ${p.name || '未命名玩家'}`;
 
 export const CreateChannelModal = ({
   isOpen,
@@ -47,7 +47,7 @@ export const CreateChannelModal = ({
       if (aHasSeat && bHasSeat) return (a.seat as number) - (b.seat as number);
       if (aHasSeat) return -1;
       if (bHasSeat) return 1;
-      return a.name.localeCompare(b.name, "zh-Hant");
+      return (a.name || "").localeCompare(b.name || "", "zh-Hant");
     });
   }, [players, hostUid]);
 

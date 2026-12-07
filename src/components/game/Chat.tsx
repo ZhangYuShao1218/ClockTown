@@ -1,13 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { push, onValue, serverTimestamp, query, limitToLast, update } from 'firebase/database';
+import { push, onValue, serverTimestamp, query, limitToLast, update, get } from 'firebase/database';
 import { nref } from '../../services/firebase';
-import { readFileAsDataUrl, resizeChatImage } from '../../lib/imageResize';
 import { AllRoles } from '../../data/roles';
 import type { Script } from '../../data/types';
-import {
-  EldritchDiceIcon,
-  ScrollImageIcon,
-} from '../common/CthulhuIcons';
+import { EldritchDiceIcon, GrimoireTomeIcon } from '../common/CthulhuIcons';
 import {
   subscribeCustomChannels,
   createCustomChannel,
@@ -16,6 +12,20 @@ import {
 } from '../../services/chatService';
 import { CreateChannelModal } from './CreateChannelModal';
 import { formatGameTime } from '../../lib/gameTime';
+import {
+  generateBattleReportDraft,
+  exportBattleReportPlainText,
+  findRoleByNameOrId,
+  type VoteHistoryRecord,
+} from '../../lib/battleReportUtils';
+import type { SeatToken } from './SeatTokenModal';
+import type { ReplayEvent } from '../../services/replayService';
+import { Modal } from '../common/Modal';
+import {
+  GrimoireSnapshotModal,
+  type GrimoireSnapshot,
+  type GrimoireSnapshotSeat,
+} from './GrimoireSnapshotModal';
 
 interface ChatProps {
   roomId: string;
@@ -29,24 +39,49 @@ interface ChatProps {
   seatCount?: number;
   script?: Script;
   grimoireState?: Record<string, { roleId?: string }> | null;
+  grimoireTokens?: Record<string, SeatToken[] | undefined> | null;
   bluffs?: (string | null)[];
+  dayNumber?: number;
+  timePhase?: 'day' | 'night';
+  voteHistory?: VoteHistoryRecord[];
   onUnreadCountChange?: (count: number) => void;
   /** 面板實際顯示中（抽屜展開且在聊天分頁）才會把當前頻道標記為已讀 */
   isVisible?: boolean;
 }
 
-export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, isEvil, settings, seatCount = 15, script, grimoireState, onUnreadCountChange, isVisible = true }: ChatProps) => {
+export const Chat = ({
+  roomId,
+  userUid,
+  userName,
+  isHost,
+  players,
+  hostPlayer,
+  isEvil,
+  settings,
+  seatCount = 15,
+  script,
+  grimoireState,
+  grimoireTokens,
+  bluffs = [],
+  dayNumber = 0,
+  timePhase = 'day',
+  voteHistory = [],
+  onUnreadCountChange,
+  isVisible = true,
+}: ChatProps) => {
   const [activeChannel, setActiveChannel] = useState<string>('town_square');
   const [inputText, setInputText] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isPlusOpen, setIsPlusOpen] = useState(false);
   const [openTplMenu, setOpenTplMenu] = useState<'none' | 'num' | 'bool' | 'seat' | 'role'>('none');
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
-  const [isUploadingImg, setIsUploadingImg] = useState(false);
+  const [isSendGrimoireOpen, setIsSendGrimoireOpen] = useState(false);
+  const [grimoireTargetUid, setGrimoireTargetUid] = useState<string>('');
+  const [isSendingGrimoire, setIsSendingGrimoire] = useState(false);
+  const [activeSnapshot, setActiveSnapshot] = useState<GrimoireSnapshot | null>(null);
   const [customChannels, setCustomChannels] = useState<CustomChannel[]>([]);
   const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!roomId) return;
@@ -281,44 +316,131 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
     update(nref(), { [`rooms/${roomId}/public/lastActivityAt`]: serverTimestamp() });
   };
 
-  const sendImageFile = async (file: File) => {
-    if (!isHost) return;
-    if (activeChannel === 'town_square' && !isHost) return;
+  const sendGrimoireToPlayer = async () => {
+    if (!isHost || !grimoireTargetUid || isSendingGrimoire) return;
     try {
-      setIsUploadingImg(true);
-      const dataUrl = await readFileAsDataUrl(file);
-      const compressed = await resizeChatImage(dataUrl, 720, 0.72);
-      const channelId = getChannelId(activeChannel);
+      setIsSendingGrimoire(true);
+      const effectiveHostUid = hostPlayer?.uid || userUid;
+      const [timelineSnap, grimSnap, grimTokensSnap, stageTokensSnap, seatStatusSnap, bluffsSnap] = await Promise.all([
+        get(nref(`rooms/${roomId}/replay/timeline`)),
+        get(nref(`rooms/${roomId}/private/grimoire`)),
+        effectiveHostUid ? get(nref(`rooms/${roomId}/private/grimoireTokens/${effectiveHostUid}`)) : Promise.resolve(null),
+        effectiveHostUid ? get(nref(`rooms/${roomId}/private/seatTokens/${effectiveHostUid}`)) : Promise.resolve(null),
+        get(nref(`rooms/${roomId}/public/seatStatus`)),
+        get(nref(`rooms/${roomId}/private/bluffs`)),
+      ]);
+
+      const timelineData = (timelineSnap.val() || {}) as Record<string, Omit<ReplayEvent, 'id'>>;
+      const events: ReplayEvent[] = Object.entries(timelineData)
+        .map(([key, ev]) => ({ id: key, ...ev }))
+        .sort((a, b) => a.timestamp - b.timestamp);
+
+      const latestGrimoire = (grimSnap.val() || grimoireState || {}) as Record<string, { roleId?: string }>;
+      const latestGrimTokens = (grimTokensSnap?.val() || grimoireTokens || {}) as Record<string, SeatToken[] | undefined>;
+      const latestStageTokens = (stageTokensSnap?.val() || {}) as Record<string, SeatToken[] | undefined>;
+      const latestSeatStatus = (seatStatusSnap.val() || {}) as Record<string, { isDead?: boolean; hasGhostVote?: boolean } | undefined>;
+      const rawBluffsVal = bluffsSnap.val();
+      const latestBluffs: (string | null)[] = Array.isArray(rawBluffsVal)
+        ? rawBluffsVal
+        : rawBluffsVal && typeof rawBluffsVal === 'object'
+          ? Object.values(rawBluffsVal)
+          : bluffs;
+
+      // 合併說書人在「鐘樓真相」與「舞台中央」兩處的座位標記，確保任一邊更新都會反映在快照中
+      const mergedTokensBySeat: Record<string, SeatToken[]> = {};
+      for (let s = 1; s <= seatCount; s++) {
+        const gList = Object.values(latestGrimTokens?.[s] || latestGrimTokens?.[String(s)] || {}).filter(Boolean) as SeatToken[];
+        const sList = Object.values(latestStageTokens?.[s] || latestStageTokens?.[String(s)] || {}).filter(Boolean) as SeatToken[];
+        const dedup = new Map<string, SeatToken>();
+        const extra: SeatToken[] = [];
+        [...gList, ...sList].forEach((tok) => {
+          if (tok?.id) {
+            dedup.set(tok.id, tok);
+          } else if (tok) {
+            extra.push(tok);
+          }
+        });
+        const combined = [...dedup.values(), ...extra];
+        if (combined.length > 0) {
+          mergedTokensBySeat[String(s)] = combined;
+        }
+      }
+
+      const gameTimeLabel = formatGameTime(dayNumber, timePhase);
+      const seatsSnapshot: GrimoireSnapshotSeat[] = [];
+      for (let s = 1; s <= seatCount; s++) {
+        const seatPlayer = players.find((p) => p.seat === s);
+        const status = latestSeatStatus?.[s] || latestSeatStatus?.[String(s)];
+        const roleId = latestGrimoire?.[s]?.roleId || latestGrimoire?.[String(s)]?.roleId || null;
+        const role = roleId ? findRoleByNameOrId(roleId, script) : undefined;
+        const rawTokens = mergedTokensBySeat[String(s)] || [];
+        seatsSnapshot.push({
+          seat: s,
+          playerName: seatPlayer?.name || '',
+          isAlive: status?.isDead !== undefined ? !status.isDead : seatPlayer?.isAlive !== false,
+          hasGhostVote: status?.hasGhostVote !== undefined ? Boolean(status.hasGhostVote) : Boolean(seatPlayer?.hasGhostVote),
+          roleId,
+          roleName: role?.name || '',
+          roleTeam: role?.type || '',
+          tokens: rawTokens.map((t) => ({
+            text: t.text || t.content || '',
+            image: t.image || '',
+            type: t.type || '',
+            roleId: t.roleId || '',
+          })),
+        });
+      }
+
+      const bluffsSnapshot = (latestBluffs || [])
+        .filter((b): b is string => Boolean(b))
+        .map((roleId) => {
+          const role = script?.roles.find((r) => r.id === roleId);
+          return role ? { roleId, roleName: role.name } : null;
+        })
+        .filter((b): b is { roleId: string; roleName: string } => Boolean(b));
+
+      const rawReport = generateBattleReportDraft({
+        events,
+        players,
+        grimoireState: latestGrimoire,
+        grimoireTokens: mergedTokensBySeat,
+        voteHistory,
+        script,
+      });
+      const battleReport = exportBattleReportPlainText(
+        rawReport,
+        players,
+        latestGrimoire,
+        script
+      );
+
+      const snapshot: GrimoireSnapshot = {
+        capturedAt: Date.now(),
+        gameTimeLabel,
+        scriptName: script?.name || '血染鐘樓',
+        seatCount,
+        seats: seatsSnapshot,
+        bluffs: bluffsSnapshot,
+        battleReport,
+      };
+
+      const channelId = getChannelId(grimoireTargetUid);
       const messagesRef = nref(`rooms/${roomId}/messages/${channelId}`);
       await push(messagesRef, {
         senderUid: userUid,
         senderName: userName,
-        text: '',
-        imageUrl: compressed,
+        text: `傳送了魔典快照（${gameTimeLabel}）`,
+        grimoireSnapshot: snapshot,
         timestamp: serverTimestamp(),
       });
       await update(nref(), { [`rooms/${roomId}/public/lastActivityAt`]: serverTimestamp() });
+      setActiveChannel(grimoireTargetUid);
+      setIsSendGrimoireOpen(false);
     } catch (err) {
-      console.error('圖片傳送失敗:', err);
-      alert('圖片處理失敗，請換一張圖片再試。');
+      console.error('魔典傳送失敗:', err);
+      alert('魔典傳送失敗，請稍後再試。');
     } finally {
-      setIsUploadingImg(false);
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    if (!isHost) return;
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of Array.from(items)) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          e.preventDefault();
-          sendImageFile(file);
-          return;
-        }
-      }
+      setIsSendingGrimoire(false);
     }
   };
 
@@ -505,7 +627,28 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
             return (
               <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                 <span className={`text-xs mb-1 px-1 ${isSenderHost ? 'text-amber-300 font-bold' : 'text-white font-medium'}`}>{senderDisplayName}</span>
-                {isImageOnly ? (
+                {msg.grimoireSnapshot ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSnapshot(msg.grimoireSnapshot)}
+                    className={`max-w-[85%] text-left rounded-2xl px-4 py-3 border transition-all shadow-lg hover:scale-[1.01] ${
+                      isMe
+                        ? 'bg-amber-950/60 border-amber-400/50 hover:bg-amber-900/60 rounded-br-sm'
+                        : 'bg-slate-900/90 border-amber-500/50 hover:bg-slate-800/90 rounded-bl-sm'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
+                      <GrimoireTomeIcon className="w-4 h-4 shrink-0 text-amber-400" />
+                      <span>查看魔典 · {msg.grimoireSnapshot.gameTimeLabel}</span>
+                    </div>
+                    <div className="text-xs text-stone-300 mt-1">
+                      {msg.grimoireSnapshot.scriptName}（{msg.grimoireSnapshot.seats?.length || 0} 座）
+                    </div>
+                    <div className="text-[11px] text-amber-200/80 mt-1.5 font-medium">
+                      點擊查看完整魔典配置與詳細戰報 →
+                    </div>
+                  </button>
+                ) : isImageOnly ? (
                   <img
                     src={msg.imageUrl}
                     alt="說書人傳送的圖片"
@@ -692,21 +835,6 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
             </div>
           )}
 
-          {/* 隱藏圖片上傳 input（僅限說書人） */}
-          {isHost && (
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) sendImageFile(file);
-                e.target.value = '';
-              }}
-            />
-          )}
-
           <div className="p-3 flex gap-2 items-center relative">
             {/* 輸入框（左側內嵌 + 按鈕） */}
             <div className="flex-1 relative flex items-center bg-black/50 border border-white/10 rounded-md focus-within:ring-1 focus-within:ring-blue-500">
@@ -740,13 +868,22 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
                         type="button"
                         onClick={() => {
                           setIsPlusOpen(false);
-                          fileInputRef.current?.click();
+                          if (targetPlayer?.uid) {
+                            setGrimoireTargetUid(targetPlayer.uid);
+                          } else {
+                            const candidates = players
+                              .filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid))
+                              .sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999));
+                            setGrimoireTargetUid(candidates[0]?.uid || '');
+                          }
+                          setIsSendGrimoireOpen(true);
                         }}
-                        disabled={isUploadingImg}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 text-sm text-stone-200 font-bold flex items-center gap-3 transition-colors disabled:opacity-40"
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 text-sm text-stone-200 font-bold flex items-center gap-3 transition-colors"
                       >
-                        <ScrollImageIcon className="w-5 h-5 text-amber-300 shrink-0" />
-                        <span>{isUploadingImg ? '圖片處理中...' : '傳送圖片'}</span>
+                        <svg className="w-5 h-5 text-amber-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        <span>傳送魔典</span>
                       </button>
                     )}
                     {isHost && (
@@ -773,8 +910,7 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={handleKeyDown}
-                onPaste={handlePaste}
-                placeholder={isHost ? '輸入訊息或貼上圖片...' : '輸入訊息...'}
+                placeholder="輸入訊息..."
                 className="flex-1 bg-transparent px-2.5 py-2 text-base focus:outline-none text-white placeholder-white/20 min-w-0"
               />
             </div>
@@ -809,6 +945,80 @@ export const Chat = ({ roomId, userUid, userName, isHost, players, hostPlayer, i
           }}
         />
       )}
+
+      {/* 傳送魔典選擇玩家 Modal（僅限說書人） */}
+      {isHost && (
+        <Modal
+          isOpen={isSendGrimoireOpen}
+          onClose={() => !isSendingGrimoire && setIsSendGrimoireOpen(false)}
+          maxWidth="max-w-md"
+          title={<span className="text-amber-300 font-bold">傳送魔典快照給玩家</span>}
+        >
+          <div className="space-y-4">
+            <p className="text-xs text-stone-300 leading-relaxed">
+              將會擷取當前魔典配置（座位角色、死亡與幽靈票狀態、說書人標記、惡魔偽裝）與當前詳細文字戰報，並私訊傳送給指定玩家。
+            </p>
+            <div className="space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+              {players
+                .filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid))
+                .sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999))
+                .map((p) => {
+                  const roleId = p.seat ? grimoireState?.[p.seat]?.roleId || grimoireState?.[String(p.seat)]?.roleId : undefined;
+                  const role = roleId ? lookupRole(roleId) : undefined;
+                  const isSelected = grimoireTargetUid === p.uid;
+                  return (
+                    <button
+                      key={p.uid}
+                      type="button"
+                      onClick={() => setGrimoireTargetUid(p.uid)}
+                      className={`w-full text-left px-3 py-2 rounded-lg border text-sm flex items-center justify-between transition-colors ${
+                        isSelected
+                          ? 'bg-amber-600/30 border-amber-400 text-white'
+                          : 'bg-black/40 border-white/10 text-stone-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <span className="font-bold truncate">
+                        {p.seat != null ? `${p.seat}號 ` : '旁觀者 '}
+                        {p.name || '未命名玩家'}
+                      </span>
+                      {role && (
+                        <span className="text-xs text-amber-300/90 shrink-0 ml-2">
+                          [{role.name}]
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setIsSendGrimoireOpen(false)}
+                disabled={isSendingGrimoire}
+                className="px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-sm font-bold transition-colors disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={sendGrimoireToPlayer}
+                disabled={!grimoireTargetUid || isSendingGrimoire}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:bg-amber-900/40 text-white text-sm font-bold transition-colors"
+              >
+                {isSendingGrimoire ? '傳送中...' : '確認傳送'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* 唯讀魔典快照檢視視窗 */}
+      <GrimoireSnapshotModal
+        isOpen={Boolean(activeSnapshot)}
+        onClose={() => setActiveSnapshot(null)}
+        snapshot={activeSnapshot}
+        script={script}
+      />
 
       {/* 圖片放大燈箱 */}
       {lightboxImg && (
