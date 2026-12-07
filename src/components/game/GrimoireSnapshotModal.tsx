@@ -86,6 +86,9 @@ export const GrimoireSnapshotModal = ({
 
   if (!snapshot) return null;
 
+  const seats = Array.isArray(snapshot.seats) ? snapshot.seats : [];
+  const bluffs = Array.isArray(snapshot.bluffs) ? snapshot.bluffs : [];
+
   const capturedTimeStr = new Date(snapshot.capturedAt).toLocaleTimeString('zh-TW', {
     hour: '2-digit',
     minute: '2-digit',
@@ -111,7 +114,7 @@ export const GrimoireSnapshotModal = ({
       title={
         <div className="flex items-center gap-2.5 flex-wrap">
           <GrimoireTomeIcon className="w-5 h-5 text-amber-400 shrink-0" />
-          <span className="text-amber-300 font-bold">魔典快照</span>
+          <span className="text-amber-300 font-bold">魔典</span>
           <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-bold">
             {snapshot.gameTimeLabel}
           </span>
@@ -163,7 +166,7 @@ export const GrimoireSnapshotModal = ({
           <div className="space-y-4">
             {/* 座位魔典網格 */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-              {snapshot.seats.map((seatItem) => {
+              {seats.map((seatItem) => {
                 const role = seatItem.roleId ? findRoleByNameOrId(seatItem.roleId, script) : undefined;
                 const roleName = seatItem.roleName || role?.name || '未分配';
                 const roleTeam = seatItem.roleTeam || role?.type;
@@ -236,11 +239,11 @@ export const GrimoireSnapshotModal = ({
             </div>
 
             {/* 惡魔偽裝 */}
-            {snapshot.bluffs.length > 0 && (
+            {bluffs.length > 0 && (
               <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-3">
                 <div className="text-xs font-bold text-rose-300 mb-2 tracking-wider">惡魔偽裝</div>
                 <div className="flex flex-wrap gap-2">
-                  {snapshot.bluffs.map((b, idx) => {
+                  {bluffs.map((b, idx) => {
                     const role = b.roleId ? findRoleByNameOrId(b.roleId, script) : undefined;
                     return (
                       <div
