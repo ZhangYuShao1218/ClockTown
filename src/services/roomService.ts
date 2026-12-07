@@ -371,18 +371,50 @@ export const distributeRoles = async (roomId: string, players: Record<string, an
 
         if (settings?.evilKnowsEachOther && (roleDef.type === 'demon' || roleDef.type === 'minion')) {
           chatMsg += `\n\n【邪惡陣營資訊】\n`;
-          evilPlayers.forEach(e => {
-             const eRole = script?.roles.find((r: any) => r.id === e.roleId);
-             chatMsg += `第 ${e.seat} 號座位：${e.name} (${eRole ? eRole.name : '未知'})\n`;
-          });
+          if (roleDef.type === 'demon') {
+            const minions = evilPlayers.filter(e => e.type === 'minion');
+            const otherDemons = evilPlayers.filter(e => e.type === 'demon' && e.uid !== uid);
+            if (minions.length > 0) {
+              chatMsg += `你的爪牙：\n`;
+              minions.forEach(e => {
+                const eRole = script?.roles.find((r: any) => r.id === e.roleId);
+                chatMsg += `第 ${e.seat} 號座位：${e.name} (${eRole ? eRole.name : '未知'})\n`;
+              });
+            }
+            if (otherDemons.length > 0) {
+              chatMsg += `其他惡魔：\n`;
+              otherDemons.forEach(e => {
+                const eRole = script?.roles.find((r: any) => r.id === e.roleId);
+                chatMsg += `第 ${e.seat} 號座位：${e.name} (${eRole ? eRole.name : '未知'})\n`;
+              });
+            }
+            if (minions.length === 0 && otherDemons.length === 0) {
+              chatMsg += `（無其他邪惡陣營玩家）\n`;
+            }
+          } else {
+            const demons = evilPlayers.filter(e => e.type === 'demon');
+            const otherMinions = evilPlayers.filter(e => e.type === 'minion' && e.uid !== uid);
+            demons.forEach(e => {
+              chatMsg += `惡魔：第 ${e.seat} 號座位：${e.name}\n`;
+            });
+            otherMinions.forEach(e => {
+              chatMsg += `其他爪牙：第 ${e.seat} 號座位：${e.name}\n`;
+            });
+            if (demons.length === 0 && otherMinions.length === 0) {
+              chatMsg += `（無其他邪惡陣營玩家）\n`;
+            }
+          }
         }
 
         // 偽裝牌：依「惡魔/爪牙得知偽裝」設定決定（不再依人數），預設開啟
+        // 只採計當前劇本中找得到的角色，避免切換劇本後殘留的舊劇本 roleId（在 UI 中顯示為空白）被當成英文 ID 發送
         const knowsBluffs =
           (roleDef.type === 'demon' && settings?.demonKnowsBluffs !== false) ||
           (roleDef.type === 'minion' && settings?.minionKnowsBluffs !== false);
         if (knowsBluffs && bluffs && bluffs.length > 0) {
-          const bluffNames = bluffs.map(b => script?.roles.find((r: any) => r.id === b)?.name || b).filter(Boolean);
+          const bluffNames = bluffs
+            .map(b => (b ? script?.roles.find((r: any) => r.id === b)?.name : undefined))
+            .filter(Boolean);
           if (bluffNames.length > 0) {
             chatMsg += `\n\n你的偽裝牌是：${bluffNames.join('、')}`;
           }
