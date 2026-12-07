@@ -97,3 +97,52 @@ export const GrimoireTomeIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' })
     <circle cx="14" cy="9.5" r="0.9" fill="currentColor" />
   </svg>
 );
+
+/** 笑臉面具（講笑話） */
+export const JokeMaskIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M5 4h14v7.5c0 4.8-3.2 8.2-7 9.5-3.8-1.3-7-4.7-7-9.5V4z" />
+    <path d="M8.5 9.5c.6-.7 1.6-.7 2.2 0M13.3 9.5c.6-.7 1.6-.7 2.2 0" />
+    <path d="M8.8 14c1 1.6 2.1 2.2 3.2 2.2s2.2-.6 3.2-2.2" />
+  </svg>
+);
+
+/** 秘密投票箱（秘密投票） */
+export const SecretVoteIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M4 11h16l-1.2 9H5.2L4 11z" />
+    <path d="M8 11V5.5h8V11" />
+    <path d="M9.5 8h5" strokeOpacity="0.65" />
+    <path d="M7.5 14.5h9" strokeOpacity="0.55" />
+  </svg>
+);
+
+/** 猜拳：石頭 */
+export const RockIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M7.5 11.5V9a1.8 1.8 0 013.6 0v2" />
+    <path d="M11.1 10.5V8.2a1.8 1.8 0 013.6 0v2.5" />
+    <path d="M14.7 11V9.2a1.7 1.7 0 013.4 0v4.6a5.8 5.8 0 01-5.8 5.7h-1.8a5.5 5.5 0 01-5.5-5.5v-2.2a1.8 1.8 0 013.5-.6" />
+    <path d="M6.8 12.5c1.3-.8 3-.8 4.4 0" />
+  </svg>
+);
+
+/** 猜拳：布 */
+export const PaperIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M7 12V5.5a1.4 1.4 0 012.8 0V11" />
+    <path d="M9.8 11V4a1.4 1.4 0 012.8 0v7" />
+    <path d="M12.6 11V4.8a1.4 1.4 0 012.8 0V12" />
+    <path d="M15.4 12V7.2a1.4 1.4 0 012.8 0v6.6a5.8 5.8 0 01-5.8 5.7h-1.2a5.7 5.7 0 01-5.7-5.7v-2.2a1.5 1.5 0 012.8-.7" />
+  </svg>
+);
+
+/** 猜拳：剪刀 */
+export const ScissorsIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M8.5 12L6.2 4.8a1.4 1.4 0 012.7-.8l2.5 7.2" />
+    <path d="M12.2 11.2l2.1-7.2a1.4 1.4 0 012.7.8L14.8 12" />
+    <path d="M14.8 12a1.6 1.6 0 012.8 1v1.4a5.5 5.5 0 01-5.5 5.6h-1.4a5.2 5.2 0 01-5.2-5.2v-2.1a1.6 1.6 0 013-.7" />
+    <path d="M8.5 14.2c1.2-.7 2.5-.7 3.7 0" />
+  </svg>
+);

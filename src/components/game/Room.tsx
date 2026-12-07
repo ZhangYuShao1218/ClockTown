@@ -14,6 +14,7 @@ import { NightOrderModal } from "./NightOrderModal";
 import { VoteHistoryModal } from "./VoteHistoryModal";
 import { ScriptSelectionModal } from "./ScriptSelectionModal";
 import { Chat } from "./Chat";
+import { RoomMiniGameOverlay } from "./RoomMiniGameOverlay";
 import { GameTimelineLogger } from "./GameTimelineLogger";
 import { PhaseTimer } from "./PhaseTimer";
 import { playNightBell, playDawnRooster, isSoundMuted, setSoundMuted } from "../../lib/soundEffects";
@@ -786,6 +787,10 @@ export const Room = () => {
           setRoleInfoOpen(true);
         }}
       />
+
+      {id && user?.uid && (
+        <RoomMiniGameOverlay roomId={id} userUid={user.uid} isHost={isHost} />
+      )}
     </div>
   );
 };

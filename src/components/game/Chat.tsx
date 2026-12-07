@@ -3,7 +3,30 @@ import { push, onValue, serverTimestamp, query, limitToLast, update, get } from 
 import { nref } from '../../services/firebase';
 import { AllRoles } from '../../data/roles';
 import type { Script } from '../../data/types';
-import { EldritchDiceIcon, GrimoireTomeIcon } from '../common/CthulhuIcons';
+import {
+  EldritchDiceIcon,
+  GrimoireTomeIcon,
+  JokeMaskIcon,
+  ScissorsIcon,
+  SecretVoteIcon,
+} from '../common/CthulhuIcons';
+import { getRandomJoke } from '../../data/jokes';
+import { useServerTimeOffset } from '../../hooks/useServerTimeOffset';
+import {
+  subscribeRpsGames,
+  subscribeSecretVotes,
+  createRpsGame,
+  submitRpsChoice,
+  createSecretVote,
+  submitSecretVote,
+  type RpsGame,
+  type SecretVote,
+} from '../../services/chatGameService';
+import {
+  ChatPlayerSelectModal,
+  RpsGameCard,
+  SecretVoteCard,
+} from './ChatMiniGameCards';
 import {
   subscribeCustomChannels,
   createCustomChannel,
@@ -81,7 +104,23 @@ export const Chat = ({
   const [activeSnapshot, setActiveSnapshot] = useState<GrimoireSnapshot | null>(null);
   const [customChannels, setCustomChannels] = useState<CustomChannel[]>([]);
   const [isCreateChannelOpen, setIsCreateChannelOpen] = useState(false);
+  const [rpsGames, setRpsGames] = useState<Record<string, RpsGame>>({});
+  const [secretVotes, setSecretVotes] = useState<Record<string, SecretVote>>({});
+  const [isRpsModalOpen, setIsRpsModalOpen] = useState(false);
+  const [isSecretVoteModalOpen, setIsSecretVoteModalOpen] = useState(false);
+  const [secretVoteShowBallots, setSecretVoteShowBallots] = useState(false);
+  const serverTimeOffset = useServerTimeOffset();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!roomId) return;
+    const unsubRps = subscribeRpsGames(roomId, setRpsGames);
+    const unsubVotes = subscribeSecretVotes(roomId, setSecretVotes);
+    return () => {
+      unsubRps();
+      unsubVotes();
+    };
+  }, [roomId]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -627,7 +666,21 @@ export const Chat = ({
             return (
               <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                 <span className={`text-xs mb-1 px-1 ${isSenderHost ? 'text-amber-300 font-bold' : 'text-white font-medium'}`}>{senderDisplayName}</span>
-                {msg.grimoireSnapshot ? (
+                {msg.rpsGameId && rpsGames[msg.rpsGameId] ? (
+                  <RpsGameCard
+                    game={rpsGames[msg.rpsGameId]}
+                    userUid={userUid}
+                    compact
+                    onSelectChoice={(choice) => submitRpsChoice(roomId, msg.rpsGameId, userUid, choice)}
+                  />
+                ) : msg.secretVoteId && secretVotes[msg.secretVoteId] ? (
+                  <SecretVoteCard
+                    vote={secretVotes[msg.secretVoteId]}
+                    userUid={userUid}
+                    compact
+                    onSelectTarget={(targetUid) => submitSecretVote(roomId, msg.secretVoteId, userUid, targetUid)}
+                  />
+                ) : msg.grimoireSnapshot ? (
                   <button
                     type="button"
                     onClick={() => setActiveSnapshot(msg.grimoireSnapshot)}
@@ -863,6 +916,17 @@ export const Chat = ({
                       <EldritchDiceIcon className="w-5 h-5 text-amber-300 shrink-0" />
                       <span>Roll 點（1~100）</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInputText(getRandomJoke());
+                        setIsPlusOpen(false);
+                      }}
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 text-sm text-stone-200 font-bold flex items-center gap-3 transition-colors"
+                    >
+                      <JokeMaskIcon className="w-5 h-5 text-amber-300 shrink-0" />
+                      <span>講笑話</span>
+                    </button>
                     {isHost && (
                       <button
                         type="button"
@@ -884,6 +948,33 @@ export const Chat = ({
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                         </svg>
                         <span>傳送魔典</span>
+                      </button>
+                    )}
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPlusOpen(false);
+                          setIsRpsModalOpen(true);
+                        }}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 text-sm text-stone-200 font-bold flex items-center gap-3 transition-colors"
+                      >
+                        <ScissorsIcon className="w-5 h-5 text-amber-300 shrink-0" />
+                        <span>發起猜拳</span>
+                      </button>
+                    )}
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPlusOpen(false);
+                          setSecretVoteShowBallots(false);
+                          setIsSecretVoteModalOpen(true);
+                        }}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-white/10 text-sm text-stone-200 font-bold flex items-center gap-3 transition-colors"
+                      >
+                        <SecretVoteIcon className="w-5 h-5 text-indigo-300 shrink-0" />
+                        <span>秘密投票</span>
                       </button>
                     )}
                     {isHost && (
@@ -942,6 +1033,64 @@ export const Chat = ({
               memberSummary,
             });
             setActiveChannel(newChannelId);
+          }}
+        />
+      )}
+
+      {/* 發起猜拳選擇玩家 Modal（僅限說書人，限選 2 位入座玩家） */}
+      {isHost && (
+        <ChatPlayerSelectModal
+          isOpen={isRpsModalOpen}
+          onClose={() => setIsRpsModalOpen(false)}
+          title="發起猜拳"
+          description="請選擇 2 位參與猜拳的玩家，送出後將在全房彈出猜拳視窗，並於廣場公告同步紀錄結果。"
+          confirmLabel="發起猜拳"
+          players={players.filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)}
+          minSelect={2}
+          maxSelect={2}
+          onConfirm={async (selected) => {
+            await createRpsGame({
+              roomId,
+              channelId: 'town_square',
+              hostUid: userUid,
+              hostName: userName,
+              participants: selected,
+              serverNowMs: Date.now() + serverTimeOffset,
+            });
+          }}
+        />
+      )}
+
+      {/* 發起秘密投票選擇玩家 Modal（僅限說書人，僅列出入座玩家） */}
+      {isHost && (
+        <ChatPlayerSelectModal
+          isOpen={isSecretVoteModalOpen}
+          onClose={() => setIsSecretVoteModalOpen(false)}
+          title="發起秘密投票"
+          description="選擇可參與投票的玩家（投票對象包含所有入座玩家），說書人確認後於廣場公告公開統計票數。"
+          confirmLabel="發起投票"
+          players={players.filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)}
+          minSelect={2}
+          checkboxOption={{
+            label: '公開票型',
+            checked: secretVoteShowBallots,
+            onChange: setSecretVoteShowBallots,
+          }}
+          onConfirm={async (selected) => {
+            const allSeatedCandidates = players
+              .filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)
+              .sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999))
+              .map((p) => ({ uid: p.uid, name: p.name || '未命名玩家', seat: p.seat ?? null }));
+            await createSecretVote({
+              roomId,
+              channelId: 'town_square',
+              hostUid: userUid,
+              hostName: userName,
+              participants: selected,
+              candidates: allSeatedCandidates,
+              showBallots: secretVoteShowBallots,
+              serverNowMs: Date.now() + serverTimeOffset,
+            });
           }}
         />
       )}
