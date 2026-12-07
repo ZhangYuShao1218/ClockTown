@@ -154,8 +154,35 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
     const newIndex = timeline.findIndex(ev => ev.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
     const reordered = arrayMove(timeline, oldIndex, newIndex);
-    setTimeline(reordered); // 樂觀更新，避免等 Firebase 回寫才看到排序結果
-    reorderReplayTimeline(roomId, reordered.map(ev => ev.id!));
+    const moved = reordered[newIndex];
+    const prev = reordered[newIndex - 1];
+    const next = reordered[newIndex + 1];
+
+    let targetTime: { dayNumber: number; timePhase: 'day' | 'night' } | null = null;
+    if (moved.type !== 'PHASE_CHANGE') {
+      let desiredTime: { dayNumber: number; timePhase: 'day' | 'night' } | null = null;
+      if (prev) {
+        desiredTime = { dayNumber: prev.dayNumber, timePhase: prev.timePhase };
+      } else if (next) {
+        desiredTime = next.type === 'PHASE_CHANGE'
+          ? (getPrevGameTime(next.dayNumber, next.timePhase) ?? { dayNumber: 0, timePhase: 'day' })
+          : { dayNumber: next.dayNumber, timePhase: next.timePhase };
+      }
+      if (desiredTime && (moved.dayNumber !== desiredTime.dayNumber || moved.timePhase !== desiredTime.timePhase)) {
+        targetTime = desiredTime;
+      }
+    }
+
+    const finalOrder = targetTime
+      ? reordered.map((ev, idx) => (idx === newIndex ? { ...ev, ...targetTime } : ev))
+      : reordered;
+
+    setTimeline(finalOrder); // 樂觀更新，避免等 Firebase 回寫才看到排序結果
+    reorderReplayTimeline(
+      roomId,
+      finalOrder.map(ev => ev.id!),
+      targetTime && moved.id ? { [moved.id]: targetTime } : undefined
+    );
   };
 
   // Subscribe to timeline
@@ -295,8 +322,9 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
   const handleAddFreeformRecord = async () => {
     if (!freeformText.trim()) return;
 
+    const cleanText = freeformText.trim();
     const seatPrefix = selectedSeats.length > 0 ? `[${formatTargetLabel(selectedSeats)}] ` : '';
-    const title = `${seatPrefix}${freeformText.trim()}`;
+    const title = `${seatPrefix}${cleanText}`;
 
     const numericTargets = selectedSeats.filter((s): s is number => typeof s === 'number');
 
@@ -305,8 +333,8 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
       timePhase,
       type: 'SITUATION_LOG',
       title: title.slice(0, 30),
-      description: title,
-      targetSeats: numericTargets,
+      description: cleanText,
+      targetSeats: selectedSeats,
       highlightedSeats: numericTargets
     });
 
@@ -734,9 +762,11 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
                           }}
                           onDelete={() => { if (ev.id) deleteReplayEvent(roomId, ev.id); }}
                         >
-                          <span className="font-bold text-amber-400 font-mono text-xs">
-                            #{idx + 1} {formatGameTime(ev.dayNumber ?? 0, ev.timePhase || 'day')}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-amber-400 font-mono text-xs">
+                              #{idx + 1} {formatGameTime(ev.dayNumber ?? 0, ev.timePhase || 'day')}
+                            </span>
+                          </div>
                           <div className="font-bold text-base text-white whitespace-pre-line mt-1">{ev.title}</div>
                           {ev.description && ev.description !== ev.title && (
                             <div className="text-sm text-stone-300 mt-0.5 whitespace-pre-line">{ev.description}</div>
@@ -835,7 +865,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
               };
 
               const renderColoredLine = (line: string, keyPrefix: string) => {
-                const tokens = line.split(/(@\d+|#[^\s，。、：；！？（）()\n]+|\[投票\]|\[死亡\]|\[存活\]|\[好人\]|\[邪惡\]|\[說書人\]|\[yellow\][\s\S]*?\[\/yellow\]|\[blue\][\s\S]*?\[\/blue\]|\[red\][\s\S]*?\[\/red\])/g);
+                const tokens = line.split(/(@\d+|#[^\s，。、：；！？（）()丨\n]+|\[投票\]|\[死亡\]|\[存活\]|\[好人\]|\[邪惡\]|\[說書人\]|\[yellow\][\s\S]*?\[\/yellow\]|\[blue\][\s\S]*?\[\/blue\]|\[red\][\s\S]*?\[\/red\])/g);
                 return (
                   <div key={keyPrefix} className="leading-relaxed min-h-[1.25rem]">
                     {tokens.map((tok, i) => {

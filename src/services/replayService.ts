@@ -30,7 +30,7 @@ export interface ReplayEvent {
   actorSeat?: number | string;
   actorRole?: string;
   actionType?: string;
-  targetSeats?: number[];
+  targetSeats?: (number | string)[];
   resultText?: string;
   highlightedSeats?: number[];
   details?: any;
@@ -144,16 +144,41 @@ export const deleteReplayEvent = async (roomId: string, eventId: string) => {
  * Reorder replay events by rewriting their timestamps to match the given id order
  * (timeline 的排序完全依賴 timestamp，拖曳排序只需要依新順序重新分配遞增的 timestamp)
  */
-export const reorderReplayTimeline = async (roomId: string, orderedIds: string[]) => {
+export const reorderReplayTimeline = async (
+  roomId: string,
+  orderedIds: string[],
+  timeUpdates?: Record<string, { dayNumber: number; timePhase: 'day' | 'night' }>
+) => {
   try {
     const base = Date.now() - orderedIds.length * 1000;
-    const updates: Record<string, number> = {};
+    const updates: Record<string, number | string> = {};
     orderedIds.forEach((id, index) => {
       updates[`rooms/${roomId}/replay/timeline/${id}/timestamp`] = base + index * 1000;
+      const t = timeUpdates?.[id];
+      if (t) {
+        updates[`rooms/${roomId}/replay/timeline/${id}/dayNumber`] = t.dayNumber;
+        updates[`rooms/${roomId}/replay/timeline/${id}/timePhase`] = t.timePhase;
+      }
     });
     await update(nref(), updates);
   } catch (e) {
     console.error("Failed to reorder replay timeline", e);
+  }
+};
+
+export const updateReplayEventTime = async (
+  roomId: string,
+  eventId: string,
+  dayNumber: number,
+  timePhase: 'day' | 'night'
+) => {
+  try {
+    await update(nref(), {
+      [`rooms/${roomId}/replay/timeline/${eventId}/dayNumber`]: dayNumber,
+      [`rooms/${roomId}/replay/timeline/${eventId}/timePhase`]: timePhase,
+    });
+  } catch (e) {
+    console.error("Failed to update replay event time", e);
   }
 };
 

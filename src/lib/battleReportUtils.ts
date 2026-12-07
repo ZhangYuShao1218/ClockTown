@@ -93,12 +93,13 @@ export function generateBattleReportDraft(params: {
       const tokens = grimoireTokens?.[seat] || grimoireTokens?.[String(seat)];
       const trueRole = findTrueRoleFromTokens(tokens, script);
 
+      const playerSuffix = p.name ? `丨${p.name}` : '';
       if (role) {
         const trueRoleSuffix = trueRole && trueRole.id !== role.id ? ` (#${trueRole.name})` : '';
-        lines.push(`[yellow]${seat}號[/yellow] - #${role.name}${trueRoleSuffix}`);
+        lines.push(`[yellow]${seat}號[/yellow] - #${role.name}${trueRoleSuffix}${playerSuffix}`);
       } else {
         const trueRoleSuffix = trueRole ? ` (#${trueRole.name})` : '';
-        lines.push(`[yellow]${seat}號[/yellow] - 未分配角色${trueRoleSuffix}`);
+        lines.push(`[yellow]${seat}號[/yellow] - 未分配角色${trueRoleSuffix}${playerSuffix}`);
       }
     });
     lines.push('');
@@ -197,6 +198,22 @@ export function generateBattleReportDraft(params: {
       }
     });
 
+  const stripLeadingBracketTag = (desc: string): string => {
+    if (!desc.startsWith('[')) return desc;
+    let depth = 0;
+    for (let i = 0; i < desc.length; i++) {
+      if (desc[i] === '[') depth++;
+      else if (desc[i] === ']') {
+        depth--;
+        if (depth === 0) {
+          const rest = desc.slice(i + 1).trimStart();
+          return rest || desc;
+        }
+      }
+    }
+    return desc;
+  };
+
   buckets.forEach((bucket) => {
     const groupKey = formatGameTime(bucket.day, bucket.phase);
     if (groupKey !== lastGroupKey) {
@@ -207,18 +224,14 @@ export function generateBattleReportDraft(params: {
       lastGroupKey = groupKey;
     }
 
-    bucket.items.forEach((ev) => {
+    const actionItems = bucket.items.filter((ev) => ev.type !== 'SITUATION_LOG');
+    const situationItems = bucket.items.filter((ev) => ev.type === 'SITUATION_LOG');
+
+    actionItems.forEach((ev) => {
       if (ev.type === 'DEATH_TOGGLE') {
         const isRevive = ev.description?.includes('存活');
         const seatTag = ev.actorSeat !== null && ev.actorSeat !== undefined ? `@${ev.actorSeat}` : '[說書人]';
         lines.push(`  • ${isRevive ? '[存活]' : '[死亡]'} : ${seatTag}`);
-        return;
-      }
-
-      if (ev.type === 'SITUATION_LOG') {
-        const tags = (ev.targetSeats || []).map((t) => formatTarget(t)).join('、');
-        const prefix = tags ? `${tags} ` : '';
-        lines.push(`  • ${prefix}${ev.description || '（無描述）'}`);
         return;
       }
 
@@ -240,6 +253,19 @@ export function generateBattleReportDraft(params: {
       const descStr = ev.description ? `：${ev.description}` : '';
       lines.push(`  • ${actorStr}${targetsStr}${descStr}`);
     });
+
+    if (situationItems.length > 0) {
+      if (actionItems.length > 0) {
+        lines.push('  ──────────');
+      }
+      situationItems.forEach((ev) => {
+        const tags = (ev.targetSeats || []).map((t) => formatTarget(t)).join('、');
+        const prefix = tags ? `${tags} ` : '';
+        const rawDesc = ev.description || '（無描述）';
+        const cleanDesc = tags ? stripLeadingBracketTag(rawDesc) : rawDesc;
+        lines.push(`  • [局勢] ${prefix}${cleanDesc}`);
+      });
+    }
 
     if (bucket.phase === 'day') {
       appendVotesForDay(bucket.day);
@@ -269,6 +295,6 @@ export function exportBattleReportPlainText(
       const p = players.find((pl) => pl.seat === seatNum);
       return p?.name ? `${seatNum}號 - ${p.name}` : `${seatNum}號`;
     })
-    .replace(/#([^\s，。、：；！？（）()\n]+)/g, '$1')
+    .replace(/#([^\s，。、：；！？（）()丨\n]+)/g, '$1')
     .replace(/\[\/?(yellow|blue|red)\]/g, '');
 }
