@@ -3,7 +3,7 @@ import { AllRoles } from '../roles';
 
 export const ChangYeXianE: Script = {
   id: 'chang_ye_xian_e',
-  name: '長夜險惡',
+  name: '長夜險惡 Chang Ye Xian E',
   description: `鐘樓劇本博物館收錄（第280期，2024-09-21），國內快速上手推薦劇本。兇詭難辨。`,
   recommendedPlayers: "7 - 15",
   difficulty: "中等",

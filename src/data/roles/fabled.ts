@@ -4,6 +4,7 @@ import type { Role } from '../types';
 export const Fabled: Record<string, Role> = {
   'storyteller_custom': { id: 'storyteller_custom', name: '說書人自訂', alignment: 'good', type: 'fabled', icon: '/character/character_storyteller_custom_fabled.png', ability: '由說書人自行輸入規則。', flavor: '說書人即是此局的造物主，規則隨心而定。' },
   'angel': { id: 'angel', name: '天使', alignment: 'good', type: 'fabled', icon: '/character/character_angel_fabled.png', ability: '對新玩家的死亡負最大責任的人，可能會遭遇一些不好的事情。', flavor: '你的羽翼帶來了恩典。新手將在你的庇護下，免受第一夜的殘酷侵擾。' },
+  'siyuzhe': { id: 'siyuzhe', name: '私語者', alignment: 'good', type: 'fabled', icon: '/character/character_siyuzhe_fabled.png', ability: '遊戲的前兩個白天，沒有參與私聊的玩家，可能會遭遇一些不好的事情。', flavor: '低語者穿梭於巷弄之間。頭兩個白晝若沉默不與人私語，厄運便會悄然降臨。' },
   'bootlegger': { id: 'bootlegger', name: '私貨商人', alignment: 'good', type: 'fabled', icon: '/character/character_bootlegger_fabled.png', flavor: '這座鐘鎮流通著私釀的規則與角色。有些東西，不在正典之內。', ability: '這個劇本包含有自制角色或自制規則。' },
   'buddhist': { id: 'buddhist', name: '佛陀', alignment: 'good', type: 'fabled', icon: '/character/character_buddhist_fabled.png', flavor: '你以靜默渡人。每個白晝的頭兩分鐘，老練的舌頭必須噤聲。', ability: '每個白天的前兩分鐘，老玩家不能發言。' },
   'deusexfiasco': { id: 'deusexfiasco', name: '失敗的上帝', alignment: 'good', type: 'fabled', icon: '/character/character_deusexfiasco_fabled.png', flavor: '你也會犯錯。這一局，說書人或許失手一次，但終會公開認錯並更正。', ability: '每局遊戲限一次，說書人可能會犯一個"錯誤"但會將其糾正，並公開承認自己曾處理有誤' },

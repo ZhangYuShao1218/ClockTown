@@ -254,7 +254,7 @@ export const OfficialJinxes: Record<string, JinxEntry[]> = {
     { with: 'guhuoniao', reason: '姑獲鳥無法獲得維齊爾的能力。' },
   ],
   'vortox': [
-    { with: 'banshee', reason: '如果渦流殺死了報喪女妖，玩家仍然會得知正確資訊。（中文百科上的‘通用簡化原則’已涵蓋包括多角色互動下的渦流資訊的簡化處理方式，此條僅作說明。）', reasonLegacy: '如果惡魔殺死報喪女妖時渦流在場，玩家仍然會得知正確資訊。' },
+    { with: 'banshee', reason: '如果渦流殺死了報喪女妖，玩家仍然會得知正確資訊。', reasonLegacy: '如果惡魔殺死報喪女妖時渦流在場，玩家仍然會得知正確資訊。' },
   ],
   'widow': [
     { with: 'damsel', reason: '如果寡婦正在場或曾經在場，落難少女中毒。' },

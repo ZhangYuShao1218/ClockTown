@@ -3,7 +3,7 @@ import { AllRoles } from '../roles';
 
 export const YiMianZhiCi: Script = {
   id: 'yi_mian_zhi_ci',
-  name: '一面之辭',
+  name: '一面之辭 Yi Mian Zhi Ci',
   description: `融合華燈初上與經典角色，包含刀客、陰陽師、提刑官、鴆、酒保等特色角色，考驗玩家從片面之詞中拼湊真相的能力。`,
   recommendedPlayers: "7 - 15",
   difficulty: "進階",

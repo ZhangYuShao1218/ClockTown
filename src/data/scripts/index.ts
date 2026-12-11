@@ -30,6 +30,12 @@ import { JiLiuYongJin } from './ji_liu_yong_jin';
 import { ChangYeXianE } from './chang_ye_xian_e';
 import { XianXiangHuanSheng } from './xian_xiang_huan_sheng';
 import { YiMianZhiCi } from './yi_mian_zhi_ci';
+import { XinShouChuFangZhiHongZhaDaYouYu } from './xin_shou_chu_fang_zhi_hong_zha_da_you_yu';
+import { YeJingGengShen } from './ye_jing_geng_shen';
+import { AiHaoZhaoLing } from './ai_hao_zhao_ling';
+import { BaoZouGeBuLin } from './bao_zou_ge_bu_lin';
+import { XinShouCun } from './xin_shou_cun';
+import { ZhangYuBoShi } from './zhang_yu_bo_shi';
 
 const RawScripts: Record<string, Script> = {
   trouble_brewing: TroubleBrewing,
@@ -61,7 +67,13 @@ const RawScripts: Record<string, Script> = {
   ji_liu_yong_jin: JiLiuYongJin,
   chang_ye_xian_e: ChangYeXianE,
   xian_xiang_huan_sheng: XianXiangHuanSheng,
-  yi_mian_zhi_ci: YiMianZhiCi
+  yi_mian_zhi_ci: YiMianZhiCi,
+  xin_shou_chu_fang_zhi_hong_zha_da_you_yu: XinShouChuFangZhiHongZhaDaYouYu,
+  ye_jing_geng_shen: YeJingGengShen,
+  ai_hao_zhao_ling: AiHaoZhaoLing,
+  bao_zou_ge_bu_lin: BaoZouGeBuLin,
+  xin_shou_cun: XinShouCun,
+  zhang_yu_bo_shi: ZhangYuBoShi
 };
 
 /** 對外一律使用此份：已套用各劇本 roleOverrides 的角色能力覆寫 */
@@ -99,3 +111,9 @@ export * from './ji_liu_yong_jin';
 export * from './chang_ye_xian_e';
 export * from './xian_xiang_huan_sheng';
 export * from './yi_mian_zhi_ci';
+export * from './xin_shou_chu_fang_zhi_hong_zha_da_you_yu';
+export * from './ye_jing_geng_shen';
+export * from './ai_hao_zhao_ling';
+export * from './bao_zou_ge_bu_lin';
+export * from './xin_shou_cun';
+export * from './zhang_yu_bo_shi';
