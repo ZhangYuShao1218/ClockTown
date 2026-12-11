@@ -108,6 +108,7 @@ export const Chat = ({
   const [secretVotes, setSecretVotes] = useState<Record<string, SecretVote>>({});
   const [isRpsModalOpen, setIsRpsModalOpen] = useState(false);
   const [isSecretVoteModalOpen, setIsSecretVoteModalOpen] = useState(false);
+  const [secretVoteShowTally, setSecretVoteShowTally] = useState(true);
   const [secretVoteShowBallots, setSecretVoteShowBallots] = useState(false);
   const serverTimeOffset = useServerTimeOffset();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -677,6 +678,7 @@ export const Chat = ({
                   <SecretVoteCard
                     vote={secretVotes[msg.secretVoteId]}
                     userUid={userUid}
+                    isHost={isHost}
                     compact
                     onSelectTarget={(targetUid) => submitSecretVote(roomId, msg.secretVoteId, userUid, targetUid)}
                   />
@@ -968,6 +970,7 @@ export const Chat = ({
                         type="button"
                         onClick={() => {
                           setIsPlusOpen(false);
+                          setSecretVoteShowTally(true);
                           setSecretVoteShowBallots(false);
                           setIsSecretVoteModalOpen(true);
                         }}
@@ -1067,15 +1070,30 @@ export const Chat = ({
           isOpen={isSecretVoteModalOpen}
           onClose={() => setIsSecretVoteModalOpen(false)}
           title="發起秘密投票"
-          description="選擇可參與投票的玩家（投票對象包含所有入座玩家），說書人確認後於廣場公告公開統計票數。"
+          description="選擇可參與投票的玩家（投票對象包含所有入座玩家），說書人確認後可依設定公開或保密得票結果。"
           confirmLabel="發起投票"
           players={players.filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)}
           minSelect={2}
-          checkboxOption={{
-            label: '公開票型',
-            checked: secretVoteShowBallots,
-            onChange: setSecretVoteShowBallots,
-          }}
+          checkboxOptions={[
+            {
+              label: '公開得票',
+              checked: secretVoteShowTally,
+              tooltip: '勾選後，公開結果時所有玩家皆可看到每位候選人的得票數；未勾選時得票數僅說書人可見，且無法公開票型。',
+              onChange: (checked) => {
+                setSecretVoteShowTally(checked);
+                if (!checked) setSecretVoteShowBallots(false);
+              },
+            },
+            {
+              label: '公開票型',
+              checked: secretVoteShowBallots,
+              disabled: !secretVoteShowTally,
+              tooltip: secretVoteShowTally
+                ? '勾選後，公開結果時將顯示每位投票者投給誰；未勾選則僅顯示「不公開」。'
+                : '需先勾選「公開得票」，才能啟用公開票型。',
+              onChange: setSecretVoteShowBallots,
+            },
+          ]}
           onConfirm={async (selected) => {
             const allSeatedCandidates = players
               .filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)
@@ -1088,7 +1106,8 @@ export const Chat = ({
               hostName: userName,
               participants: selected,
               candidates: allSeatedCandidates,
-              showBallots: secretVoteShowBallots,
+              showTally: secretVoteShowTally,
+              showBallots: secretVoteShowTally ? secretVoteShowBallots : false,
               serverNowMs: Date.now() + serverTimeOffset,
             });
           }}

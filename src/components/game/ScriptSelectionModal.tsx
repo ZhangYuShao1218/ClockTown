@@ -170,10 +170,10 @@ export const ScriptSelectionModal = ({ isOpen, onClose, currentScriptId, onSelec
                 >
                   {/* Base Card (Front) */}
                   <div
-                    className={`static sm:absolute sm:inset-0 z-30 flex flex-col items-center justify-center px-3 py-2.5 sm:px-4 sm:py-[11px] rounded-2xl border-2 transition-all shadow-xl bg-slate-900 ${!readOnly ? 'cursor-pointer' : 'cursor-pointer'} ${
+                    className={`static sm:absolute sm:inset-0 z-30 flex flex-col items-center justify-center px-3 py-2.5 sm:px-4 sm:py-[11px] rounded-2xl border-2 transition-all shadow-xl bg-[#233358] ${!readOnly ? 'cursor-pointer' : 'cursor-pointer'} ${
                       isSelected
-                        ? 'border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.5)]'
-                        : 'border-slate-500 hover:border-slate-300'
+                        ? 'border-indigo-300 shadow-[0_0_20px_rgba(99,102,241,0.5)]'
+                        : 'border-slate-300/60 hover:border-white/80'
                     }`}
                     onClick={() => { if(!readOnly && onSelect) { onSelect(key); onClose(); } else if (readOnly && onViewRoleInfo) { onViewRoleInfo(key); } }}
                   >
@@ -219,7 +219,7 @@ export const ScriptSelectionModal = ({ isOpen, onClose, currentScriptId, onSelec
 
                   {/* Single Drawer（僅桌機 hover 使用；手機直接點卡片看角色） */}
                   <div className="hidden sm:block absolute inset-0 z-20 transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover/card:translate-x-[calc(100%-16px)] rounded-2xl pointer-events-none group-hover/card:pointer-events-auto">
-                    <div className="absolute inset-0 bg-slate-900 border-2 border-slate-600 rounded-2xl p-5 opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 shadow-[20px_0_30px_rgba(0,0,0,0.5)] flex flex-col pt-6 pl-8">
+                    <div className="absolute inset-0 bg-[#233358] border-2 border-slate-300/60 rounded-2xl p-5 opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 shadow-[20px_0_30px_rgba(0,0,0,0.5)] flex flex-col pt-6 pl-8">
                       <h4 className="text-lg font-bold text-amber-500 mb-2 drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] [text-shadow:_1px_2px_4px_rgba(0,0,0,0.8)]">出場角色</h4>
                       <hr className="border-amber-500/30 mb-3" />
                       <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 content-start">

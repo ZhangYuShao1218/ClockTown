@@ -303,6 +303,32 @@ export const updateCustomFabledRule = async (roomId: string, customRule: string)
   await touchAndUpdate(roomId, { [`rooms/${roomId}/public/customFabledRule`]: customRule });
 };
 
+const applySeatPermutation = async (
+  roomId: string,
+  grimoireState: any,
+  seatCount: number,
+  sourceSeats: number[],
+  extra?: {
+    hostId?: string | null;
+    tokens?: Record<number, any> | null;
+  },
+) => {
+  const updates: Record<string, any> = {};
+  const hostId = extra?.hostId;
+  const tokens = extra?.tokens || null;
+  for (let i = 1; i <= seatCount; i++) {
+    const sourceSeat = sourceSeats[i - 1];
+    updates[`rooms/${roomId}/private/grimoire/${i}`] = grimoireState?.[sourceSeat] || null;
+    // 鐘樓真相分頁：說書人放在座位上的提醒標記（grimoireTokens）跟著角色一起移動。
+    // 只動說書人（hostId）在鐘樓真相分頁的 grimoireTokens，不碰 public、其他玩家、
+    // 也不碰 seatTokens / notes（那是舞台中央用的）→ 舞台中央完全不受影響。
+    if (hostId && tokens) {
+      updates[`rooms/${roomId}/private/grimoireTokens/${hostId}/${i}`] = tokens[sourceSeat] || null;
+    }
+  }
+  await touchAndUpdate(roomId, updates);
+};
+
 export const rotateGrimoireRoles = async (
   roomId: string,
   grimoireState: any,
@@ -313,20 +339,28 @@ export const rotateGrimoireRoles = async (
     tokens?: Record<number, any> | null;
   },
 ) => {
-  const updates: Record<string, any> = {};
-  const hostId = extra?.hostId;
-  const tokens = extra?.tokens || null;
-  for (let i = 1; i <= seatCount; i++) {
-    const sourceSeat = direction === 'cw' ? (i === 1 ? seatCount : i - 1) : (i === seatCount ? 1 : i + 1);
-    updates[`rooms/${roomId}/private/grimoire/${i}`] = grimoireState?.[sourceSeat] || null;
-    // 鐘樓真相分頁：說書人放在座位上的提醒標記（grimoireTokens）跟著角色一起旋轉。
-    // 只動說書人（hostId）在鐘樓真相分頁的 grimoireTokens，不碰 public、其他玩家、
-    // 也不碰 seatTokens / notes（那是舞台中央用的）→ 舞台中央完全不受影響。
-    if (hostId && tokens) {
-      updates[`rooms/${roomId}/private/grimoireTokens/${hostId}/${i}`] = tokens[sourceSeat] || null;
-    }
+  const sourceSeats = Array.from({ length: seatCount }, (_, idx) => {
+    const i = idx + 1;
+    return direction === 'cw' ? (i === 1 ? seatCount : i - 1) : (i === seatCount ? 1 : i + 1);
+  });
+  await applySeatPermutation(roomId, grimoireState, seatCount, sourceSeats, extra);
+};
+
+export const shuffleGrimoireRoles = async (
+  roomId: string,
+  grimoireState: any,
+  seatCount: number,
+  extra?: {
+    hostId?: string | null;
+    tokens?: Record<number, any> | null;
+  },
+) => {
+  const sourceSeats = Array.from({ length: seatCount }, (_, idx) => idx + 1);
+  for (let i = sourceSeats.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [sourceSeats[i], sourceSeats[j]] = [sourceSeats[j], sourceSeats[i]];
   }
-  await touchAndUpdate(roomId, updates);
+  await applySeatPermutation(roomId, grimoireState, seatCount, sourceSeats, extra);
 };
 
 export const distributeRoles = async (roomId: string, players: Record<string, any>, grimoire: any, bluffs: any[], script: any, settings: any) => {

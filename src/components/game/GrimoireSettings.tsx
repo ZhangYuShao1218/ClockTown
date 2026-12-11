@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { updateRoomScript, updateSeatCount, setCustomScript, updateDistribution, applySetupToRoom, updateRoomSettings, distributeRoles, rotateGrimoireRoles, fillMockPlayers, clearMockPlayers } from "../../services/roomService";
+import { updateRoomScript, updateSeatCount, setCustomScript, updateDistribution, applySetupToRoom, updateRoomSettings, distributeRoles, rotateGrimoireRoles, shuffleGrimoireRoles, fillMockPlayers, clearMockPlayers } from "../../services/roomService";
 import { AlertDialog } from "../common/AlertDialog";
 import { ScriptSelectionModal } from "./ScriptSelectionModal";
 import { AllScripts } from "../../data/scripts";
@@ -508,23 +508,35 @@ export const GrimoireSettings = ({
 
         {renderSettingsBlock()}
 
-        <div className="flex space-x-3 mt-4">
+        <div className="grid grid-cols-3 gap-2 mt-4">
           <button
             onClick={() => rotateGrimoireRoles(roomId, grimoireState || {}, seatCount, 'cw', { hostId, tokens: hostGrimoireTokens })}
             disabled={locked}
-            className={`flex-1 bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold py-2 rounded-lg shadow-lg border border-emerald-500/50 transition-colors flex items-center justify-center space-x-2 ${lockedBtn}`}
+            title="將所有座位角色與標記順時針旋轉一格"
+            className={`bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm py-2.5 px-2 rounded-lg shadow-lg border border-emerald-500/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${lockedBtn}`}
           >
-            <span>順時針旋轉</span>
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-1.5m1.5 0a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 018-8 8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8z" /></svg>
+            <span>順時針</span>
+            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-1.5m1.5 0a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 018-8 8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8z" /></svg>
           </button>
-          
+
           <button
             onClick={() => rotateGrimoireRoles(roomId, grimoireState || {}, seatCount, 'ccw', { hostId, tokens: hostGrimoireTokens })}
             disabled={locked}
-            className={`flex-1 bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold py-2 rounded-lg shadow-lg border border-emerald-500/50 transition-colors flex items-center justify-center space-x-2 ${lockedBtn}`}
+            title="將所有座位角色與標記逆時針旋轉一格"
+            className={`bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm py-2.5 px-2 rounded-lg shadow-lg border border-emerald-500/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${lockedBtn}`}
           >
-            <svg className="w-5 h-5 -scale-x-100" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-1.5m1.5 0a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 018-8 8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8z" /></svg>
-            <span>逆時針旋轉</span>
+            <svg className="w-4 h-4 shrink-0 -scale-x-100" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-1.5m1.5 0a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 018-8 8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8z" /></svg>
+            <span>逆時針</span>
+          </button>
+
+          <button
+            onClick={() => shuffleGrimoireRoles(roomId, grimoireState || {}, seatCount, { hostId, tokens: hostGrimoireTokens })}
+            disabled={locked}
+            title="隨機打亂所有座位上的角色與標記"
+            className={`bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm py-2.5 px-2 rounded-lg shadow-lg border border-emerald-500/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${lockedBtn}`}
+          >
+            <span>隨機座位</span>
+            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
           </button>
         </div>
 

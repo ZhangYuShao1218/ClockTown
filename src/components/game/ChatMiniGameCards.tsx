@@ -19,6 +19,14 @@ interface PlayerOption {
   seat?: number | null;
 }
 
+export interface CheckboxOption {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  tooltip?: string;
+}
+
 interface ChatPlayerSelectModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -28,11 +36,8 @@ interface ChatPlayerSelectModalProps {
   players: PlayerOption[];
   minSelect?: number;
   maxSelect?: number;
-  checkboxOption?: {
-    label: string;
-    checked: boolean;
-    onChange: (checked: boolean) => void;
-  };
+  checkboxOption?: CheckboxOption;
+  checkboxOptions?: CheckboxOption[];
   onConfirm: (selected: ChatParticipantMeta[]) => Promise<void> | void;
 }
 
@@ -46,6 +51,7 @@ export const ChatPlayerSelectModal = ({
   minSelect = 2,
   maxSelect,
   checkboxOption,
+  checkboxOptions,
   onConfirm,
 }: ChatPlayerSelectModalProps) => {
   const [selectedUids, setSelectedUids] = useState<string[]>([]);
@@ -168,30 +174,45 @@ export const ChatPlayerSelectModal = ({
           })}
         </div>
 
-        {checkboxOption && (
-          <div className="pt-1 flex justify-start">
-            <button
-              type="button"
-              onClick={() => checkboxOption.onChange(!checkboxOption.checked)}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors group ${
-                checkboxOption.checked
-                  ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-100'
-                  : 'bg-indigo-950/30 border-indigo-400/30 text-indigo-200/80 hover:bg-indigo-950/50 hover:text-indigo-100'
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 transition-colors ${
-                  checkboxOption.checked
-                    ? 'bg-indigo-500 border-indigo-300 text-white font-bold shadow-sm'
-                    : 'bg-slate-900 border-indigo-400/40 text-transparent group-hover:border-indigo-300/70'
-                }`}
-              >
-                ✓
-              </span>
-              <span>{checkboxOption.label}</span>
-            </button>
-          </div>
-        )}
+        {(() => {
+          const optionsList = checkboxOptions ?? (checkboxOption ? [checkboxOption] : []);
+          if (optionsList.length === 0) return null;
+          return (
+            <div className="pt-1 flex flex-wrap items-center gap-2">
+              {optionsList.map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  disabled={opt.disabled}
+                  title={opt.tooltip}
+                  onClick={() => {
+                    if (!opt.disabled) opt.onChange(!opt.checked);
+                  }}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors group ${
+                    opt.disabled
+                      ? 'bg-stone-900/50 border-white/10 text-stone-500 cursor-not-allowed opacity-55'
+                      : opt.checked
+                        ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-100 cursor-pointer'
+                        : 'bg-indigo-950/30 border-indigo-400/30 text-indigo-200/80 hover:bg-indigo-950/50 hover:text-indigo-100 cursor-pointer'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 transition-colors ${
+                      opt.disabled
+                        ? 'bg-stone-900 border-white/15 text-transparent'
+                        : opt.checked
+                          ? 'bg-indigo-500 border-indigo-300 text-white font-bold shadow-sm'
+                          : 'bg-slate-900 border-indigo-400/40 text-transparent group-hover:border-indigo-300/70'
+                    }`}
+                  >
+                    ✓
+                  </span>
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })()}
 
         <div className="flex justify-center pt-3 border-t border-white/10">
           <button
@@ -581,7 +602,9 @@ export const SecretVoteCard = ({
   );
   const votesMap = vote.votes || {};
   const isRevealed = Boolean(vote.revealed);
-  const showBallots = Boolean(vote.showBallots);
+  const showTally = vote.showTally !== false;
+  const showBallots = showTally && Boolean(vote.showBallots);
+  const canViewTally = showTally || isHost || vote.hostUid === userUid;
   const isParticipant = Boolean(vote.participants?.[userUid]);
   const myTargetUid = votesMap[userUid];
   const votedCount = participants.filter((p) => Boolean(votesMap[p.uid])).length;
@@ -708,21 +731,34 @@ export const SecretVoteCard = ({
         </div>
       ) : (
         <div className="space-y-2.5 pt-2 border-t border-white/10">
-          {tally.size > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {[...tally.entries()]
-                .sort((a, b) => b[1] - a[1])
-                .map(([targetUid, count]) => {
-                  const target = candidatesMap[targetUid];
-                  return (
-                    <span
-                      key={targetUid}
-                      className="px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold"
-                    >
-                      {target ? formatParticipantLabel(target) : targetUid}：{count} 票
-                    </span>
-                  );
-                })}
+          {canViewTally ? (
+            tally.size > 0 && (
+              <div className="space-y-1.5">
+                {!showTally && (
+                  <div className="text-[11px] text-amber-300/90 font-bold">
+                    僅說書人可見得票數（玩家端已隱藏）
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {[...tally.entries()]
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([targetUid, count]) => {
+                      const target = candidatesMap[targetUid];
+                      return (
+                        <span
+                          key={targetUid}
+                          className="px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold"
+                        >
+                          {target ? formatParticipantLabel(target) : targetUid}：{count} 票
+                        </span>
+                      );
+                    })}
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="px-2.5 py-1.5 rounded-lg bg-indigo-950/40 border border-indigo-400/25 text-indigo-200/80 text-[11px] text-center font-bold">
+              得票數不公開（僅說書人可見）
             </div>
           )}
           <div className="space-y-1">

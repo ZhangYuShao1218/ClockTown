@@ -27,6 +27,7 @@ export interface SecretVote {
   hostUid: string;
   participants: Record<string, ChatParticipantMeta>;
   candidates?: Record<string, ChatParticipantMeta>;
+  showTally?: boolean;
   showBallots?: boolean;
   votes?: Record<string, string>;
   revealed?: boolean;
@@ -144,6 +145,7 @@ export async function createSecretVote(params: {
   hostName: string;
   participants: ChatParticipantMeta[];
   candidates?: ChatParticipantMeta[];
+  showTally?: boolean;
   showBallots?: boolean;
   serverNowMs: number;
 }): Promise<string> {
@@ -154,9 +156,11 @@ export async function createSecretVote(params: {
     hostName,
     participants,
     candidates,
+    showTally = true,
     showBallots = false,
     serverNowMs,
   } = params;
+  const effectiveShowBallots = showTally ? Boolean(showBallots) : false;
   const voteRef = push(nref(`rooms/${roomId}/secretVotes`));
   const voteId = voteRef.key!;
   const participantsMap: Record<string, ChatParticipantMeta> = {};
@@ -172,7 +176,8 @@ export async function createSecretVote(params: {
     hostUid,
     participants: participantsMap,
     candidates: candidatesMap,
-    showBallots,
+    showTally,
+    showBallots: effectiveShowBallots,
     revealed: false,
     closed: false,
     round: 1,
