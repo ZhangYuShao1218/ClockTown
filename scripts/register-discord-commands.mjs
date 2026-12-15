@@ -41,8 +41,8 @@ const commands = [
         options: [
           {
             type: 3, // STRING
-            name: "room_id",
-            description: "網頁房間代碼（例如 ABCD）",
+            name: "room",
+            description: "網頁房間代碼（例如 9XSX）",
             required: true,
           },
           {
@@ -61,7 +61,7 @@ const commands = [
         options: [
           {
             type: 3, // STRING
-            name: "room_id",
+            name: "room",
             description: "網頁房間代碼",
             required: true,
           },
@@ -74,7 +74,7 @@ const commands = [
         options: [
           {
             type: 3, // STRING
-            name: "room_id",
+            name: "room",
             description: "網頁房間代碼",
             required: true,
           },

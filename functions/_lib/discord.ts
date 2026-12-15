@@ -11,6 +11,7 @@ export interface DiscordVoiceChannelDto {
   id: string;
   name: string;
   position: number;
+  userLimit: number;
   parentName?: string | null;
   members: Record<string, DiscordApiMember>;
 }
@@ -35,6 +36,7 @@ interface RawDiscordChannel {
   name: string;
   type: number;
   position: number;
+  user_limit?: number;
   parent_id?: string | null;
 }
 
@@ -138,6 +140,7 @@ export interface DiscordVoiceChannelSummary {
   id: string;
   name: string;
   position: number;
+  userLimit: number;
   parentId?: string | null;
   parentName?: string | null;
 }
@@ -197,10 +200,12 @@ export async function syncGuildViaRest(
     if (categoryId && ch.parent_id !== categoryId) continue;
 
     const parentName = ch.parent_id ? categoryMap.get(ch.parent_id) || null : null;
+    const userLimit = typeof ch.user_limit === "number" ? ch.user_limit : 0;
     availableChannels.push({
       id: ch.id,
       name: ch.name,
       position: ch.position,
+      userLimit,
       parentId: ch.parent_id || null,
       parentName,
     });
@@ -212,6 +217,7 @@ export async function syncGuildViaRest(
       id: ch.id,
       name: ch.name,
       position: ch.position,
+      userLimit,
       parentName,
       members: {},
     };

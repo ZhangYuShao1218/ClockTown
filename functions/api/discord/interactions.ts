@@ -148,9 +148,14 @@ export const onRequestPost = async (context: { request: Request; env: Env }): Pr
     return ephemeralReply("請指定子指令（bind / unbind / channel）。");
   }
 
-  const rawRoomId = getOptionValue(subcommand.options, "room_id")?.trim().toUpperCase();
+  const rawRoomInput =
+    getOptionValue(subcommand.options, "room") || getOptionValue(subcommand.options, "room_id");
+  const rawRoomId = rawRoomInput
+    ?.replace(/^(room_id|room)\s*:/i, "")
+    .trim()
+    .toUpperCase();
   if (!rawRoomId) {
-    return ephemeralReply("請提供有效的網頁房間代碼（room_id）。");
+    return ephemeralReply("請提供有效的網頁房間代碼（例如 9XSX）。");
   }
 
   try {

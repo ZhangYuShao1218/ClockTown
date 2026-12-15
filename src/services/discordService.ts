@@ -12,6 +12,7 @@ export interface DiscordVoiceChannel {
   id: string;
   name: string;
   position: number;
+  userLimit?: number;
   parentName?: string | null;
   members?: Record<string, DiscordVoiceMember>;
 }
@@ -20,6 +21,7 @@ export interface DiscordVoiceChannelSummary {
   id: string;
   name: string;
   position: number;
+  userLimit?: number;
   parentId?: string | null;
   parentName?: string | null;
 }

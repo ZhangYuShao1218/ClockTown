@@ -71,7 +71,7 @@ export const DiscordChannelModal: React.FC<DiscordChannelModalProps> = ({
 
   const myCurrentChannelId = findMyCurrentChannelId();
   const storytellerMember = allMembers.find((m) => m.id === storytellerDiscordId) || null;
-  const bindCommand = `/clocktown bind room_id:${roomId}`;
+  const bindCommand = `/clocktown bind ${roomId}`;
 
   const findAutoMatchedMember = (seatNum: number) =>
     allMembers.find((m) => m.seatNumber === seatNum) || null;
@@ -118,8 +118,7 @@ export const DiscordChannelModal: React.FC<DiscordChannelModalProps> = ({
               <span>尚未綁定 Discord 語音頻道</span>
             </div>
             <p className="text-white/75">
-              為確保隱私與頻道隔離，請在您的 Discord 伺服器頻道內輸入以下斜線指令（建議在「遊戲分類」底下輸入，或加上{" "}
-              <code className="text-indigo-300">category</code> 指定分類）：
+              請在 Discord 伺服器輸入斜線指令（先打 <code className="text-indigo-300">/clocktown</code> 點選 <code className="text-indigo-300">bind</code>，再填入房間代碼）：
             </p>
             <div className="flex items-center gap-2 bg-slate-900 border border-indigo-400/40 rounded-lg px-2.5 py-2">
               <code className="flex-1 font-mono text-indigo-200 select-all truncate">
@@ -134,9 +133,20 @@ export const DiscordChannelModal: React.FC<DiscordChannelModalProps> = ({
                 <span>{copiedCmd ? "已複製" : "複製"}</span>
               </button>
             </div>
-            <p className="text-white/50 text-[11px]">
-              綁定完成後，此視窗會自動出現該分類底下的語音頻道，不會顯示伺服器其他無關頻道。
-            </p>
+            <div className="bg-white/5 border border-white/10 rounded-lg p-2.5 space-y-1.5 text-[11px] text-white/75">
+              <div className="font-bold text-amber-200/90">📌 說書人如何只綁定特定「語音分類」？</div>
+              <div>
+                <span className="text-indigo-300 font-semibold">方法 1（自動）：</span>
+                直接在該遊戲分類底下的文字頻道輸入指令，系統會自動綁定該分類的所有語音房。
+              </div>
+              <div>
+                <span className="text-indigo-300 font-semibold">方法 2（手動指定）：</span>
+                打指令時多點選 <code className="text-indigo-200">category</code> 參數，從清單選擇要綁定的語音分類名稱。
+              </div>
+              <div className="text-white/50">
+                ※ 綁定後也可在視窗內用「頻道篩選」勾選只顯示哪些私聊房。
+              </div>
+            </div>
           </div>
         ) : (
           <>
@@ -406,8 +416,23 @@ export const DiscordChannelModal: React.FC<DiscordChannelModalProps> = ({
                               {channel.name}
                             </span>
                           </div>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-black/40 text-white/60 shrink-0 font-sans">
-                            {members.length}
+                          <span
+                            className={`text-xs px-1.5 py-0.5 rounded shrink-0 font-sans ${
+                              channel.userLimit &&
+                              channel.userLimit > 0 &&
+                              members.length >= channel.userLimit
+                                ? "bg-amber-500/20 text-amber-200 border border-amber-400/30"
+                                : "bg-black/40 text-white/60"
+                            }`}
+                            title={
+                              channel.userLimit && channel.userLimit > 0
+                                ? `目前 ${members.length} 人 / 上限 ${channel.userLimit} 人`
+                                : `目前 ${members.length} 人（無人數上限）`
+                            }
+                          >
+                            {channel.userLimit && channel.userLimit > 0
+                              ? `${members.length}/${channel.userLimit}`
+                              : members.length}
                           </span>
                         </button>
 
