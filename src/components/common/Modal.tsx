@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GripHorizontal, X } from "lucide-react";
+import { GripHorizontal, Maximize2, Minus, X } from "lucide-react";
 
 interface ModalProps {
   isOpen: boolean;
@@ -27,6 +27,10 @@ interface ModalProps {
   closeOnBackdropClick?: boolean;
   /** 是否在右上角顯示關閉按鈕 */
   showCloseButton?: boolean;
+  /** 是否在標題列顯示縮小/展開按鈕 */
+  minimizable?: boolean;
+  /** 自訂外層定位對齊 class（預設 "items-center justify-center"） */
+  positionClass?: string;
 }
 
 export const Modal = ({
@@ -44,9 +48,12 @@ export const Modal = ({
   resizable = false,
   closeOnBackdropClick = true,
   showCloseButton = false,
+  minimizable = false,
+  positionClass = "items-center justify-center",
 }: ModalProps) => {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [isMinimized, setIsMinimized] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef({ x: 0, y: 0 });
   const sizeRef = useRef<{ width: number; height: number } | null>(null);
@@ -56,6 +63,7 @@ export const Modal = ({
     if (!isOpen) {
       setOffset({ x: 0, y: 0 });
       setSize(null);
+      setIsMinimized(false);
       offsetRef.current = { x: 0, y: 0 };
       sizeRef.current = null;
       wasDraggingRef.current = false;
@@ -170,12 +178,16 @@ export const Modal = ({
 
   const dialogStyle: React.CSSProperties = {
     ...(draggable ? { transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`, willChange: "transform" } : {}),
-    ...(size ? { width: `${size.width}px`, height: `${size.height}px`, maxWidth: "none", maxHeight: "none" } : {}),
+    ...(size
+      ? isMinimized
+        ? { width: `${size.width}px`, maxWidth: "none" }
+        : { width: `${size.width}px`, height: `${size.height}px`, maxWidth: "none", maxHeight: "none" }
+      : {}),
   };
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center ${fullBleedOnMobile ? "p-2 sm:p-4" : "p-3 sm:p-4"} ${noOverlay ? "" : "bg-black/80 backdrop-blur-sm"} ${passthroughBackdrop ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-50 flex ${positionClass} ${fullBleedOnMobile ? "p-2 sm:p-4" : "p-3 sm:p-4"} ${noOverlay ? "" : "bg-black/80 backdrop-blur-sm"} ${passthroughBackdrop ? "pointer-events-none" : ""}`}
       onClick={() => {
         if (!closeOnBackdropClick || wasDraggingRef.current) return;
         onClose();
@@ -183,19 +195,31 @@ export const Modal = ({
     >
       <div
         ref={dialogRef}
-        className={`relative pointer-events-auto w-full ${size ? "" : maxWidth} mx-auto rounded-xl ${size ? "" : heightClass} ${overflowClass} custom-scrollbar border-2 border-slate-500 ${contentClass} backdrop-blur-2xl ${bodyPad} shadow-2xl ${draggable ? "" : "animate-in fade-in zoom-in-95 duration-200"}`}
+        className={`relative pointer-events-auto w-full ${size ? "" : maxWidth} rounded-xl ${size && !isMinimized ? "" : heightClass} ${overflowClass} custom-scrollbar border-2 border-slate-500 ${contentClass} backdrop-blur-2xl ${isMinimized ? "px-4 py-2.5" : bodyPad} shadow-2xl ${draggable ? "" : "animate-in fade-in zoom-in-95 duration-200"}`}
         style={dialogStyle}
         onClick={(e) => e.stopPropagation()}
       >
-        {title || showCloseButton ? (
+        {title || showCloseButton || minimizable ? (
           <div
             onPointerDown={handleDragStart}
             title={draggable ? "按住拖曳移動視窗" : undefined}
-            className={`relative flex justify-between items-start mb-3 sm:mb-4 shrink-0 ${draggable ? "cursor-grab active:cursor-grabbing select-none touch-none" : ""}`}
+            className={`relative flex justify-between items-center shrink-0 ${isMinimized ? "mb-0" : "mb-3 sm:mb-4"} ${draggable ? "cursor-grab active:cursor-grabbing select-none touch-none" : ""}`}
           >
-            <h2 className="text-xl sm:text-2xl font-bold text-white/90 tracking-widest pr-14">{title}</h2>
-            <div className={`flex items-center gap-1.5 shrink-0 ${draggable || showCloseButton ? "-mt-1.5 -mr-1.5 sm:-mt-2 sm:-mr-2" : ""}`}>
-              {draggable && <GripHorizontal className="w-5 h-5 text-white/40" />}
+            <h2 className="text-xl sm:text-2xl font-bold text-white/90 tracking-widest pr-6 truncate">{title}</h2>
+            <div className={`flex items-center gap-1 shrink-0 ${draggable || showCloseButton || minimizable ? "-mr-1.5 sm:-mr-2" : ""}`}>
+              {draggable && <GripHorizontal className="w-5 h-5 text-white/40 mr-0.5" />}
+              {minimizable && (
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setIsMinimized((prev) => !prev)}
+                  aria-label={isMinimized ? "展開視窗" : "縮小視窗"}
+                  title={isMinimized ? "展開" : "縮小"}
+                  className="p-1.5 rounded-lg text-white/60 hover:text-amber-300 hover:bg-white/10 transition-colors"
+                >
+                  {isMinimized ? <Maximize2 className="w-4 h-4" /> : <Minus className="w-4 h-4" />}
+                </button>
+              )}
               {showCloseButton && (
                 <button
                   type="button"
@@ -211,10 +235,12 @@ export const Modal = ({
             </div>
           </div>
         ) : null}
-        <div className={`text-sm text-white/80 space-y-4 ${resizable ? "flex-1 min-h-0 flex flex-col" : ""}`}>
-          {children}
-        </div>
-        {resizable && (
+        {!isMinimized && (
+          <div className={`text-sm text-white/80 space-y-4 ${resizable ? "flex-1 min-h-0 flex flex-col" : ""}`}>
+            {children}
+          </div>
+        )}
+        {resizable && !isMinimized && (
           <div
             onPointerDown={handleResizeStart}
             title="拖曳調整視窗大小"

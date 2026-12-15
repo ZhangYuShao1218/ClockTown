@@ -12,12 +12,14 @@ import { RoleInfoModal } from "./RoleInfoModal";
 import { TravelerFabledModal } from "./TravelerFabledModal";
 import { NightOrderModal } from "./NightOrderModal";
 import { VoteHistoryModal } from "./VoteHistoryModal";
+import { DiscordChannelModal } from "./DiscordChannelModal";
 import { ScriptSelectionModal } from "./ScriptSelectionModal";
 import { Chat } from "./Chat";
 import { RoomMiniGameOverlay } from "./RoomMiniGameOverlay";
 import { GameTimelineLogger } from "./GameTimelineLogger";
 import { PhaseTimer } from "./PhaseTimer";
 import { playNightBell, playDawnRooster, isSoundMuted, setSoundMuted } from "../../lib/soundEffects";
+import { Headphones } from "lucide-react";
 import { BellSoundOnIcon, BellSoundOffIcon } from "../common/CthulhuIcons";
 import { AlertDialog } from "../common/AlertDialog";
 import { AllScripts } from "../../data/scripts";
@@ -54,6 +56,7 @@ export const Room = () => {
   const [overviewScriptId, setOverviewScriptId] = useState<string | null>(null);
   const [isNightOrderOpen, setNightOrderOpen] = useState(false);
   const [isVoteHistoryOpen, setVoteHistoryOpen] = useState(false);
+  const [isDiscordModalOpen, setDiscordModalOpen] = useState(false);
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
   const [isClearDataAlertOpen, setClearDataAlertOpen] = useState(false);
   const [hostDrawerTab, setHostDrawerTab] = useState<'chat' | 'controls'>('chat');
@@ -398,6 +401,17 @@ export const Room = () => {
           title={soundMuted ? '已靜音（點擊開啟晝夜音效）' : '晝夜音效已開啟（點擊靜音）'}
         >
           {soundMuted ? <BellSoundOffIcon className="w-5 h-5" /> : <BellSoundOnIcon className="w-5 h-5" />}
+        </button>
+        <button
+          onClick={() => setDiscordModalOpen((prev) => !prev)}
+          className={`px-2.5 py-2 border rounded-lg text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center ${
+            isDiscordModalOpen
+              ? "bg-indigo-600/80 hover:bg-indigo-600 border-indigo-400/70 text-white"
+              : "bg-black/60 hover:bg-black/80 border-white/20 text-indigo-300 hover:text-indigo-200"
+          }`}
+          title="開啟／關閉 Discord 語音頻道視窗"
+        >
+          <Headphones className="w-5 h-5" />
         </button>
       </div>
 
@@ -746,6 +760,15 @@ export const Room = () => {
         isOpen={isVoteHistoryOpen}
         onClose={() => setVoteHistoryOpen(false)}
         getPlayerInSeat={getPlayerInSeat}
+      />
+
+      <DiscordChannelModal
+        roomId={id!}
+        isHost={isHost}
+        mySeat={typeof myPlayerRaw?.seat === "number" ? myPlayerRaw.seat : null}
+        seatCount={seatCount}
+        isOpen={isDiscordModalOpen}
+        onClose={() => setDiscordModalOpen(false)}
       />
 
       <AlertDialog 
