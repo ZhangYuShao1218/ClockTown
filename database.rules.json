@@ -2,6 +2,10 @@
   "rules": {
     "envs": {
       "$env": {
+        "discordGuilds": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
         "roomIndex": {
           ".read": "auth != null",
           ".write": "auth != null",
