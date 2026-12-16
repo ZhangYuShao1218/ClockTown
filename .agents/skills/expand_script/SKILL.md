@@ -49,7 +49,8 @@ body 為 **JSON**：`{"tab":1|2|3,"name":"","order":1,"page":N,"limit":50}`
 
 ## 3. 下載與處理資源 (Assets)
 1. **劇本 Icon**：將步驟 1 取得的 `image` URL 下載，並儲存為 `public/drama/Drama_{script_id}.png`（無論原始格式是否為 jpg，檔名皆強制為 .png 以符合前端呼叫）。
-2. **角色 Icon**：找出該劇本中，專案尚未擁有的新角色。下載他們的 `image` (或 `icon`) 欄位，並儲存為 `public/character/character_{role_id}_{team}.png`。
+2. **劇本卡表大圖（圖片版劇本）**：從使用者提供的鐘樓百科 Wiki 頁面（或劇本來源頁）下載完整的劇本卡表大圖，儲存為 `public/drama/rules/Rule_{script_id}.png`（供角色資訊視窗中的「圖片」按鈕顯示，見 `src/lib/scriptAssets.ts` 的 `scriptSheetSrc`）。
+3. **角色 Icon**：找出該劇本中，專案尚未擁有的新角色。下載他們的 `image` (或 `icon`) 欄位，並儲存為 `public/character/character_{role_id}_{team}.png`。
 
 ## 4. 翻譯與資料重構 (Translation & Formatting)
 使用 `opencc-js` (或類似工具) 將抓取到的簡體中文轉換為繁體中文。
@@ -80,5 +81,13 @@ body 為 **JSON**：`{"tab":1|2|3,"name":"","order":1,"page":N,"limit":50}`
 3. **千萬不要**手動把 `minion_info` 或 `demon_info` 加進劇本的 `roles` 陣列中，前端 `NightOrderModal.tsx` 已寫死自動渲染（`MINION_INFO` fn 1500 / `DEMON_INFO` fn 2900，見步驟 2 的〈夜晚順序規範〉）。
 4. 到 `src/data/scripts/index.ts` 中，將新劇本 import 並加入 `AllScripts` 物件中，讓說書人面板能讀取到它。
 
-## 6. 驗證 (Validation)
-擴充完成後，請務必執行 `npx tsc --noEmit` 或 `npm run build`，確保沒有任何 TypeScript 語法錯誤（尤其是單引號閉合與陣列結尾逗號的問題）。
+## 6. 圖片為主之角色與順序驗證流程（強制產生報告，勿直接修改）
+擴充並下載完 `public/drama/rules/Rule_{script_id}.png` 後，**必須以該劇本大圖為主**進行交叉比對：
+1. **角色一致性比對**：讀取卡表大圖中的所有角色，逐一核對是否與抓取到的 JSON／`src/data/scripts/{script_id}.ts` 角色清單完全相符（包含鎮民、外來者、爪牙、惡魔與額外角色；檢查有無缺漏、多餘或錯配）。
+2. **順序比對**：核對圖片中的角色排列順序，以及對應的夜晚喚醒順序（仍需符合步驟 2 的全域整數規範）是否正確無誤。
+3. **輸出驗證文件（嚴禁擅自修改）**：
+   - 若發現任何不一致或疑似問題，**不要直接修改程式碼或資料檔**。
+   - 請將驗證結果整理成一份報告文件（例如輸出為 Artifact 或報告檔案），明確標註「**是否完全相符**」，並條列所有角色比對結果與順序差異明細，**待使用者確認後才依指示進行修正**。
+
+## 7. 編譯驗證 (Validation)
+擴充（或修正確認）完成後，請務必執行 `npx tsc --noEmit` 或 `npm run build`，確保沒有任何 TypeScript 語法錯誤（尤其是單引號閉合與陣列結尾逗號的問題）。
