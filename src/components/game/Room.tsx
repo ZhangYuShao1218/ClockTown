@@ -31,6 +31,8 @@ import { toRtdbArray } from "../../lib/utils";
 const DEFAULT_DISTRIBUTION = [7, 2, 2, 1];
 const DEFAULT_BLUFFS = [null, null, null];
 const DEFAULT_FABLED = [null, null, null];
+// 暫時隱藏 DC 語音頻道按鈕（保留相關程式以便日後恢復）
+const SHOW_DISCORD_CHANNEL_BUTTON = false;
 
 export const Room = () => {
   const { id } = useParams<{ id: string }>();
@@ -402,17 +404,19 @@ export const Room = () => {
         >
           {soundMuted ? <BellSoundOffIcon className="w-5 h-5" /> : <BellSoundOnIcon className="w-5 h-5" />}
         </button>
-        <button
-          onClick={() => setDiscordModalOpen((prev) => !prev)}
-          className={`px-2.5 py-2 border rounded-lg text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center ${
-            isDiscordModalOpen
-              ? "bg-indigo-600/80 hover:bg-indigo-600 border-indigo-400/70 text-white"
-              : "bg-black/60 hover:bg-black/80 border-white/20 text-indigo-300 hover:text-indigo-200"
-          }`}
-          title="開啟／關閉 Discord 語音頻道視窗"
-        >
-          <Headphones className="w-5 h-5" />
-        </button>
+        {SHOW_DISCORD_CHANNEL_BUTTON && (
+          <button
+            onClick={() => setDiscordModalOpen((prev) => !prev)}
+            className={`px-2.5 py-2 border rounded-lg text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center ${
+              isDiscordModalOpen
+                ? "bg-indigo-600/80 hover:bg-indigo-600 border-indigo-400/70 text-white"
+                : "bg-black/60 hover:bg-black/80 border-white/20 text-indigo-300 hover:text-indigo-200"
+            }`}
+            title="開啟／關閉 Discord 語音頻道視窗"
+          >
+            <Headphones className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Top Center Phase Timer */}
