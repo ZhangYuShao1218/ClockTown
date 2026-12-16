@@ -6,6 +6,7 @@ import { Demons } from './demons';
 import { Travelers } from './travelers';
 import { Fabled } from './fabled';
 import { Loric } from './loric';
+import { YongZheDouELongRoles } from './yong_zhe_dou_e_long';
 
 /**
  * 全部角色。每個 type 一個檔案，夜晚順序權重統一採用全域整數。
@@ -18,6 +19,7 @@ export const AllRoles: Record<string, Role> = {
   ...Travelers,
   ...Fabled,
   ...Loric,
+  ...YongZheDouELongRoles,
 };
 
-export { Townsfolk, Outsiders, Minions, Demons, Travelers, Fabled, Loric };
+export { Townsfolk, Outsiders, Minions, Demons, Travelers, Fabled, Loric, YongZheDouELongRoles };
