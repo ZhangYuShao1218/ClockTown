@@ -36,6 +36,8 @@ import { AiHaoZhaoLing } from './ai_hao_zhao_ling';
 import { BaoZouGeBuLin } from './bao_zou_ge_bu_lin';
 import { XinShouCun } from './xin_shou_cun';
 import { ZhangYuBoShi } from './zhang_yu_bo_shi';
+import { YongZheDouELong } from './yong_zhe_dou_e_long';
+import { QiXiMiAnLu } from './qi_xi_mi_an_lu';
 
 const RawScripts: Record<string, Script> = {
   trouble_brewing: TroubleBrewing,
@@ -73,7 +75,9 @@ const RawScripts: Record<string, Script> = {
   ai_hao_zhao_ling: AiHaoZhaoLing,
   bao_zou_ge_bu_lin: BaoZouGeBuLin,
   xin_shou_cun: XinShouCun,
-  zhang_yu_bo_shi: ZhangYuBoShi
+  zhang_yu_bo_shi: ZhangYuBoShi,
+  yong_zhe_dou_e_long: YongZheDouELong,
+  qi_xi_mi_an_lu: QiXiMiAnLu
 };
 
 /** 對外一律使用此份：已套用各劇本 roleOverrides 的角色能力覆寫 */
@@ -117,3 +121,5 @@ export * from './ai_hao_zhao_ling';
 export * from './bao_zou_ge_bu_lin';
 export * from './xin_shou_cun';
 export * from './zhang_yu_bo_shi';
+export * from './yong_zhe_dou_e_long';
+export * from './qi_xi_mi_an_lu';
