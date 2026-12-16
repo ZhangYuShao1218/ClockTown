@@ -311,12 +311,7 @@ export const Chat = ({
 
   const handleSend = () => {
     if (!inputText.trim()) return;
-    
-    if (activeChannel === 'town_square' && !isHost) {
-      alert("只有說書人可以在廣場公告發言！");
-      return;
-    }
-    
+
     const channelId = getChannelId(activeChannel);
     const messagesRef = nref(`rooms/${roomId}/messages/${channelId}`);
     
@@ -712,9 +707,12 @@ export const Chat = ({
                   />
                 ) : (
                   <div 
-                    className={`max-w-[85%] rounded-2xl px-4 py-2 break-words whitespace-pre-wrap text-white shadow-md ${
-                      isMe ? 'bg-blue-600/70 border border-blue-500/30 rounded-br-sm' : 
-                      'bg-slate-600/80 border border-white/20 rounded-bl-sm'
+                    className={`max-w-[85%] rounded-2xl px-4 py-2 break-words whitespace-pre-wrap shadow-md ${
+                      isSenderHost
+                        ? `bg-amber-900/55 border border-amber-400/50 text-amber-100 ${isMe ? 'rounded-br-sm' : 'rounded-bl-sm'}`
+                        : isMe
+                          ? 'bg-blue-600/70 border border-blue-500/30 text-white rounded-br-sm'
+                          : 'bg-slate-600/80 border border-white/20 text-white rounded-bl-sm'
                     }`}
                   >
                     {msg.imageUrl && (
@@ -736,12 +734,7 @@ export const Chat = ({
       </div>
 
       {/* 輸入區 */}
-      {activeChannel === 'town_square' && !isHost ? (
-        <div className="p-3 border-t border-white/10 bg-black/40 flex justify-center items-center h-[60px]">
-          <span className="text-white/40 text-sm tracking-widest">此頻道僅限說書人發言</span>
-        </div>
-      ) : (
-        <div className="border-t border-white/10 bg-white/5 flex flex-col">
+      <div className="border-t border-white/10 bg-white/5 flex flex-col">
           {/* 說書人常用私訊／資訊快捷模板列 */}
           {showHostTemplates && (
             <div className="px-3 pt-2 pb-1.5 relative border-b border-white/5 bg-black/20">
@@ -1018,7 +1011,6 @@ export const Chat = ({
             </button>
           </div>
         </div>
-      )}
 
       {/* 建立自訂聊天頻道 Modal（僅限說書人） */}
       {isHost && (
