@@ -753,6 +753,21 @@ export const CenterStage = ({
                               移除玩家
                             </button>
                           )}
+                          {player && player.uid === userUid ? (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleLeaveSeat(); setActiveDropdownSeat(null); }}
+                              className="w-full px-4 py-2 text-amber-300 hover:bg-amber-900/30 hover:text-amber-200 text-sm font-bold text-center transition-colors border-t border-white/10"
+                            >
+                              說書人起身
+                            </button>
+                          ) : !player ? (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleTakeSeat(seatIndex); setActiveDropdownSeat(null); }}
+                              className="w-full px-4 py-2 text-purple-300 hover:bg-purple-900/40 hover:text-purple-200 text-sm font-bold text-center transition-colors border-t border-white/10"
+                            >
+                              說書人入座
+                            </button>
+                          ) : null}
                         </>
                       ) : (
                         player && player.uid === userUid ? (
