@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { updateRoomScript, updateSeatCount, setCustomScript, updateDistribution, applySetupToRoom, updateRoomSettings, distributeRoles, rotateGrimoireRoles, shuffleGrimoireRoles, fillMockPlayers, clearMockPlayers } from "../../services/roomService";
+import { updateRoomScript, updateSeatCount, setCustomScript, updateDistribution, applySetupToRoom, updateRoomSettings, distributeRoles, rotateGrimoireRoles, shuffleGrimoireRoles, fillMockPlayers, clearMockPlayers, startBlindDraw } from "../../services/roomService";
 import { AlertDialog } from "../common/AlertDialog";
 import { ScriptSelectionModal } from "./ScriptSelectionModal";
 import { AllScripts } from "../../data/scripts";
@@ -62,10 +62,11 @@ export const GrimoireSettings = ({
   const [addError, setAddError] = useState<string | null>(null);
   const [isScriptSelectionOpen, setScriptSelectionOpen] = useState(false);
   const [missingSeatAlert, setMissingSeatAlert] = useState<string | null>(null);
-  // 分配前的確認視窗：列出版面與設置數量，不符時醒目提醒（不阻止分配，只要求說書人再按一次確定）
+  // 分配／盲抽前的確認視窗：列出版面與設置數量，不符時醒目提醒（不阻止操作，只要求說書人再按一次確定）
   const [distributeConfirm, setDistributeConfirm] = useState<DistributionComparison | null>(null);
+  const [confirmMode, setConfirmMode] = useState<'distribute' | 'blindDraw'>('distribute');
 
-  const handleDistribute = async () => {
+  const openDistributeCheck = (mode: 'distribute' | 'blindDraw') => {
     // 檢查是否有空位
     const missingSeats: number[] = [];
     for (let i = 1; i <= seatCount; i++) {
@@ -73,14 +74,16 @@ export const GrimoireSettings = ({
         missingSeats.push(i);
       }
     }
-    
+
     if (missingSeats.length > 0) {
-      setMissingSeatAlert(`無法分配角色：第 ${missingSeats.join('、')} 號座位目前沒有玩家坐下。請確保所有座位都有玩家。`);
+      const actionLabel = mode === 'blindDraw' ? '開始盲抽' : '分配角色';
+      setMissingSeatAlert(`無法${actionLabel}：第 ${missingSeats.join('、')} 號座位目前沒有玩家坐下。請確保所有座位都有玩家。`);
       return;
     }
-    
-    // 一律跳出確認視窗，列出版面與設置數量；按下確定後才真正分配
+
+    // 一律跳出確認視窗，列出版面與設置數量；按下確定後才真正執行
     const board = countBoardDistribution(grimoireState || {}, seatCount, (roleId) => script?.roles.find(r => r.id === roleId) ?? AllRoles[roleId]);
+    setConfirmMode(mode);
     setDistributeConfirm(compareDistribution(board, distribution || []));
   };
 
@@ -89,6 +92,10 @@ export const GrimoireSettings = ({
     players.forEach(p => playersDict[p.uid] = p);
     await distributeRoles(roomId, playersDict, grimoireState || {}, bluffs, script, safeSettings);
     setMissingSeatAlert("分配完成！已將角色與資訊發送給所有玩家。"); // Using the same alert just to show success, but maybe without cancel? Wait, AlertDialog has confirm button.
+  };
+
+  const performBlindDraw = async () => {
+    await startBlindDraw(roomId, seatCount, grimoireState || {});
   };
   const [t, o, m, d, v = 0] = distribution || [0, 0, 0, 0, 0];
   const rawSettings = settings || {};
@@ -546,13 +553,21 @@ export const GrimoireSettings = ({
           </p>
         )}
 
-        <div className="flex space-x-3 mt-2">
+        <div className="flex space-x-2 sm:space-x-3 mt-2">
           <button
-            onClick={handleDistribute}
+            onClick={() => openDistributeCheck('distribute')}
             disabled={locked}
-            className={`flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-lg border border-blue-400 transition-transform hover:scale-[1.02] ${lockedBtn}`}
+            className={`flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-lg border border-blue-400 transition-transform hover:scale-[1.02] text-sm sm:text-base whitespace-nowrap ${lockedBtn}`}
           >
             分配角色
+          </button>
+
+          <button
+            onClick={() => openDistributeCheck('blindDraw')}
+            disabled={locked}
+            className={`flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg shadow-lg border border-amber-400/80 transition-transform hover:scale-[1.02] text-sm sm:text-base whitespace-nowrap ${lockedBtn}`}
+          >
+            盲抽角色
           </button>
 
           <button 
@@ -563,7 +578,7 @@ export const GrimoireSettings = ({
               await recallRoles(roomId, playersDict);
               setMissingSeatAlert("已收回所有玩家角色。");
             }}
-            className="flex-1 bg-red-900/80 hover:bg-red-800 text-white font-bold py-3 rounded-lg shadow-lg border border-red-500/50 transition-colors"
+            className="flex-1 bg-red-900/80 hover:bg-red-800 text-white font-bold py-3 rounded-lg shadow-lg border border-red-500/50 transition-colors text-sm sm:text-base whitespace-nowrap"
           >
             收回角色
           </button>
@@ -608,8 +623,9 @@ export const GrimoireSettings = ({
       />
       <DistributeConfirmDialog
         comparison={distributeConfirm}
+        mode={confirmMode}
         onClose={() => setDistributeConfirm(null)}
-        onConfirm={performDistribute}
+        onConfirm={confirmMode === 'blindDraw' ? performBlindDraw : performDistribute}
       />
     </div>
   );

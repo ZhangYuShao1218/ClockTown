@@ -16,6 +16,7 @@ import { DiscordChannelModal } from "./DiscordChannelModal";
 import { ScriptSelectionModal } from "./ScriptSelectionModal";
 import { Chat } from "./Chat";
 import { RoomMiniGameOverlay } from "./RoomMiniGameOverlay";
+import { BlindDrawOverlay } from "./BlindDrawOverlay";
 import { GameTimelineLogger } from "./GameTimelineLogger";
 import { PhaseTimer } from "./PhaseTimer";
 import { playNightBell, playDawnRooster, isSoundMuted, setSoundMuted } from "../../lib/soundEffects";
@@ -817,6 +818,22 @@ export const Room = () => {
 
       {id && user?.uid && (
         <RoomMiniGameOverlay roomId={id} userUid={user.uid} isHost={isHost} />
+      )}
+
+      {id && user?.uid && gameState?.public?.blindDraw && (
+        <BlindDrawOverlay
+          roomId={id}
+          userUid={user.uid}
+          isHost={isHost}
+          blindDraw={gameState.public.blindDraw}
+          players={players}
+          script={currentScript}
+          grimoireState={gameState.private?.grimoire}
+          bluffs={bluffs}
+          settings={gameState.public?.settings}
+          hostId={gameState.public?.hostId || null}
+          hostGrimoireTokens={gameState.private?.grimoireTokens?.[gameState.public?.hostId] || null}
+        />
       )}
     </div>
   );

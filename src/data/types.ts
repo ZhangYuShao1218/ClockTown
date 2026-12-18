@@ -68,3 +68,20 @@ export interface VotingState {
   timePerPlayerMs: number;
   votes: Record<string, boolean>; // map uid to boolean
 }
+
+export interface BlindDrawState {
+  status: 'selecting_starter' | 'drawing' | 'finalizing';
+  seatCount: number;
+  starterSeat: number | null;
+  currentTurnSeat: number | null;
+  /** 座位號碼 -> 抽到的卡片編號 (1..seatCount) */
+  picks?: Record<number, number>;
+  /** 卡片編號 -> 抽走該卡的座位號碼 */
+  cardOwners?: Record<number, number>;
+  startedAt: number;
+}
+
+export interface BlindDrawCardSecret {
+  sourceSeat: number;
+  roleId: string | null;
+}

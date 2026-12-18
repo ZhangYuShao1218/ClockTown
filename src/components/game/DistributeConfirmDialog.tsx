@@ -4,21 +4,23 @@ import type { DistributionComparison } from "../../lib/boardDistribution";
 
 interface DistributeConfirmDialogProps {
   comparison: DistributionComparison | null;
+  mode?: 'distribute' | 'blindDraw';
   onClose: () => void;
   onConfirm: () => void;
 }
 
-/** 分配角色前的確認視窗：列出版面與資訊配置數量，不相符時於底部醒目提醒（不阻止分配） */
-export const DistributeConfirmDialog = ({ comparison, onClose, onConfirm }: DistributeConfirmDialogProps) => {
+/** 分配角色（或盲抽）前的確認視窗：列出版面與資訊配置數量，不相符時於底部醒目提醒（不阻止操作） */
+export const DistributeConfirmDialog = ({ comparison, mode = 'distribute', onClose, onConfirm }: DistributeConfirmDialogProps) => {
   const cols = comparison ? DIST_LABELS.map((label, i) => ({ label, i })).filter(c => c.i < 4 || comparison.showTraveler) : [];
+  const isBlindDraw = mode === 'blindDraw';
 
   return (
     <AlertDialog
       isOpen={!!comparison}
       onClose={onClose}
       onConfirm={onConfirm}
-      title="確認分配角色"
-      confirmText={comparison?.matches ? "分配" : "仍要分配"}
+      title={isBlindDraw ? "確認開始盲抽" : "確認分配角色"}
+      confirmText={comparison?.matches ? (isBlindDraw ? "開始盲抽" : "分配") : (isBlindDraw ? "仍要盲抽" : "仍要分配")}
       cancelText="取消"
       message={comparison && (
         <div className="flex flex-col gap-4 text-base">

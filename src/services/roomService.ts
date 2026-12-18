@@ -1,4 +1,5 @@
-import { set, get, update, serverTimestamp } from "firebase/database";
+import { set, get, update, onValue, runTransaction, serverTimestamp } from "firebase/database";
+import type { BlindDrawCardSecret, BlindDrawState } from "../data/types";
 import { nref } from "./firebase";
 import { deleteRoom, writeRoomIndex } from "./roomIndexService";
 import { formatGameTime } from "../lib/gameTime";
@@ -512,6 +513,9 @@ export const recallRoles = async (roomId: string, players: Record<string, any>) 
     updates[`rooms/${roomId}/private/notes/${uid}`] = null; // Clear all notes or just their own seat? Let's just clear roleId. Wait, better clear all notes? The user said "玩家的座位也自動放上...". If we recall roles, maybe they want to clear their role from the notes. I'll just clear the roleId from players so it counts as recalled.
   });
   updates[`rooms/${roomId}/public/rolesDistributed`] = false;
+  updates[`rooms/${roomId}/public/blindDraw`] = null;
+  updates[`rooms/${roomId}/private/blindDrawSecret`] = null;
+  updates[`rooms/${roomId}/private/blindDrawRevealed`] = null;
   await touchAndUpdate(roomId, updates);
 };
 
@@ -777,5 +781,175 @@ export const saveBattleReport = async (roomId: string, notes: { id: string; text
       notes,
       updatedAt: Date.now(),
     },
+  });
+};
+
+/** 僅供說書人訂閱每張盲抽卡片對應的真實角色與原始座位 */
+export const subscribeBlindDrawSecret = (
+  roomId: string,
+  callback: (secret: Record<number, BlindDrawCardSecret> | null) => void,
+) => {
+  const secretRef = nref(`rooms/${roomId}/private/blindDrawSecret`);
+  return onValue(secretRef, (snapshot) => {
+    callback(snapshot.val() || null);
+  });
+};
+
+/** 玩家僅訂閱自己抽到的盲抽角色（他人無法讀取） */
+export const subscribeMyBlindDrawRole = (
+  roomId: string,
+  userUid: string,
+  callback: (roleId: string | null) => void,
+) => {
+  const myRef = nref(`rooms/${roomId}/private/blindDrawRevealed/${userUid}`);
+  return onValue(myRef, (snapshot) => {
+    const val = snapshot.val();
+    callback(typeof val === 'string' ? val : null);
+  });
+};
+
+/** 說書人將已抽選卡片的真實角色寫入該玩家專屬的 private/blindDrawRevealed/{uid} */
+export const revealBlindDrawRolesToPlayers = async (
+  roomId: string,
+  entries: Record<string, string | null>,
+) => {
+  const updates: Record<string, any> = {};
+  Object.entries(entries).forEach(([uid, roleId]) => {
+    updates[`rooms/${roomId}/private/blindDrawRevealed/${uid}`] = roleId;
+  });
+  if (Object.keys(updates).length > 0) {
+    await update(nref(), updates);
+  }
+};
+
+/** 啟動盲抽角色：將當前魔典各座位洗牌編號為 1..seatCount，並寫入說書人專用密文與公開狀態 */
+export const startBlindDraw = async (
+  roomId: string,
+  seatCount: number,
+  grimoireState: Record<number, any>,
+) => {
+  const sourceSeats = Array.from({ length: seatCount }, (_, idx) => idx + 1);
+  for (let i = sourceSeats.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [sourceSeats[i], sourceSeats[j]] = [sourceSeats[j], sourceSeats[i]];
+  }
+
+  const secret: Record<number, BlindDrawCardSecret> = {};
+  sourceSeats.forEach((sourceSeat, idx) => {
+    const cardNumber = idx + 1;
+    secret[cardNumber] = {
+      sourceSeat,
+      roleId: grimoireState?.[sourceSeat]?.roleId ?? null,
+    };
+  });
+
+  const initialState: BlindDrawState = {
+    status: 'selecting_starter',
+    seatCount,
+    starterSeat: null,
+    currentTurnSeat: null,
+    startedAt: Date.now(),
+  };
+
+  await touchAndUpdate(roomId, {
+    [`rooms/${roomId}/private/blindDrawSecret`]: secret,
+    [`rooms/${roomId}/private/blindDrawRevealed`]: null,
+    [`rooms/${roomId}/public/blindDraw`]: initialState,
+  });
+};
+
+/** 說書人指定起始抽選的座位號碼，開始順時鐘抽選 */
+export const selectBlindDrawStarter = async (roomId: string, starterSeat: number) => {
+  await touchAndUpdate(roomId, {
+    [`rooms/${roomId}/public/blindDraw/status`]: 'drawing',
+    [`rooms/${roomId}/public/blindDraw/starterSeat`]: starterSeat,
+    [`rooms/${roomId}/public/blindDraw/currentTurnSeat`]: starterSeat,
+  });
+};
+
+/** 玩家（或說書人代抽）抽選指定編號的卡片，並自動推進至下一位順時鐘座位 */
+export const pickBlindDrawCard = async (
+  roomId: string,
+  seatNumber: number,
+  cardNumber: number,
+) => {
+  const blindDrawRef = nref(`rooms/${roomId}/public/blindDraw`);
+  await runTransaction(blindDrawRef, (current: BlindDrawState | null) => {
+    if (!current || current.status !== 'drawing') return current;
+    if (current.currentTurnSeat !== seatNumber) return current;
+    if (current.picks?.[seatNumber] || current.cardOwners?.[cardNumber]) return current;
+
+    const picks: Record<number, number> = {
+      ...(current.picks || {}),
+      [seatNumber]: cardNumber,
+    };
+    const cardOwners: Record<number, number> = {
+      ...(current.cardOwners || {}),
+      [cardNumber]: seatNumber,
+    };
+
+    let nextSeat: number | null = null;
+    for (let offset = 1; offset <= current.seatCount; offset++) {
+      const candidate = ((seatNumber - 1 + offset) % current.seatCount) + 1;
+      if (!picks[candidate]) {
+        nextSeat = candidate;
+        break;
+      }
+    }
+
+    return {
+      ...current,
+      picks,
+      cardOwners,
+      currentTurnSeat: nextSeat,
+      status: nextSeat === null ? 'finalizing' : 'drawing',
+    };
+  });
+};
+
+/** 取消盲抽並清除暫存狀態（不影響既有排版與筆記） */
+export const cancelBlindDraw = async (roomId: string) => {
+  await touchAndUpdate(roomId, {
+    [`rooms/${roomId}/public/blindDraw`]: null,
+    [`rooms/${roomId}/private/blindDrawSecret`]: null,
+    [`rooms/${roomId}/private/blindDrawRevealed`]: null,
+  });
+};
+
+/** 全體盲抽完成後，依抽選結果轉移魔典角色與說書人排版筆記（grimoireTokens），並正式分配角色 */
+export const finalizeBlindDraw = async (
+  roomId: string,
+  players: Record<string, any>,
+  grimoireState: Record<number, any>,
+  blindDrawState: BlindDrawState,
+  blindDrawSecret: Record<number, BlindDrawCardSecret>,
+  bluffs: any[],
+  script: any,
+  settings: any,
+  hostId?: string | null,
+  hostGrimoireTokens?: Record<number, any> | null,
+) => {
+  const { seatCount, picks } = blindDrawState;
+  const sourceSeats: number[] = [];
+  const newGrimoire: Record<number, any> = {};
+
+  for (let seat = 1; seat <= seatCount; seat++) {
+    const cardNum = picks?.[seat];
+    const sourceSeat = (cardNum && blindDrawSecret[cardNum]?.sourceSeat) || seat;
+    sourceSeats.push(sourceSeat);
+    newGrimoire[seat] = grimoireState?.[sourceSeat] || null;
+  }
+
+  await applySeatPermutation(roomId, grimoireState, seatCount, sourceSeats, {
+    hostId,
+    tokens: hostGrimoireTokens,
+  });
+
+  await distributeRoles(roomId, players, newGrimoire, bluffs, script, settings);
+
+  await touchAndUpdate(roomId, {
+    [`rooms/${roomId}/public/blindDraw`]: null,
+    [`rooms/${roomId}/private/blindDrawSecret`]: null,
+    [`rooms/${roomId}/private/blindDrawRevealed`]: null,
   });
 };
