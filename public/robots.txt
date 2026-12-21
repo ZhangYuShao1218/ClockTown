@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /room/
+Disallow: /replay/
+Disallow: /api/
+
+Sitemap: https://clocktown.zhangyushao.dev/sitemap.xml

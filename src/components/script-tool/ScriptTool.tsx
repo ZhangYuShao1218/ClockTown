@@ -1,17 +1,17 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import OfficialApp from './official/App';
 import { I18nProvider } from './official/utils/i18n';
+import { usePageMeta } from '../../hooks/usePageMeta';
 import './official/index.css';
 import './official/print.css';
 
 export const ScriptTool: React.FC = () => {
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = '血染鐘樓 - 劇本工具';
-    return () => {
-      document.title = prevTitle || '血染鐘樓';
-    };
-  }, []);
+  usePageMeta({
+    title: '劇本製作工具｜ClockTown 鐘樓鎮 - 血染鐘樓',
+    description:
+      '血染鐘樓自訂劇本編輯器：自由搭配角色、編輯夜晚順序與相剋規則、支援 AI 生成與標準 JSON 匯入匯出。',
+    canonicalPath: '/script-tool',
+  });
 
   return (
     <I18nProvider>

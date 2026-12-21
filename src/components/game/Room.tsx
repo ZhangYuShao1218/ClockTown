@@ -27,6 +27,7 @@ import { AllScripts } from "../../data/scripts";
 import type { Script } from "../../data/types";
 import { stopRoomReplay, stepRoomReplay } from "../../services/replayService";
 import { toRtdbArray } from "../../lib/utils";
+import { usePageMeta } from "../../hooks/usePageMeta";
 
 // 穩定參考：避免每次 render 產生新陣列，觸發子元件無限 re-render
 const DEFAULT_DISTRIBUTION = [7, 2, 2, 1];
@@ -37,6 +38,11 @@ const SHOW_DISCORD_CHANNEL_BUTTON = false;
 
 export const Room = () => {
   const { id } = useParams<{ id: string }>();
+  usePageMeta({
+    title: id ? `房間 ${id}｜ClockTown 鐘樓鎮` : "遊戲房｜ClockTown 鐘樓鎮",
+    description: "《血染鐘樓》即時線上魔典遊戲房間。",
+    robots: "noindex, nofollow",
+  });
   const navigate = useNavigate();
   const { user } = useAuth();
   const { gameState, loading, error } = useGameState(id, user?.uid);

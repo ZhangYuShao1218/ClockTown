@@ -1,3 +1,4 @@
+import fs from "fs"
 import path from "path"
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -83,10 +84,34 @@ const devDiscordApiPlugin = (botToken: string): Plugin => ({
   },
 });
 
+const DEFAULT_SITE_URL = 'https://clocktown.zhangyushao.dev';
+
+const seoSiteUrlPlugin = (siteUrl: string): Plugin => {
+  const normalized = siteUrl.trim().replace(/\/+$/, '');
+  return {
+    name: 'seo-site-url',
+    transformIndexHtml(html) {
+      if (!normalized || normalized === DEFAULT_SITE_URL) return html;
+      return html.replaceAll(DEFAULT_SITE_URL, normalized);
+    },
+    closeBundle() {
+      if (!normalized || normalized === DEFAULT_SITE_URL) return;
+      for (const file of ['robots.txt', 'sitemap.xml']) {
+        const target = path.resolve(process.cwd(), 'dist', file);
+        if (fs.existsSync(target)) {
+          const content = fs.readFileSync(target, 'utf8');
+          fs.writeFileSync(target, content.replaceAll(DEFAULT_SITE_URL, normalized), 'utf8');
+        }
+      }
+    },
+  };
+};
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const botToken = env.DISCORD_BOT_TOKEN?.trim() || '';
+  const siteUrl = env.VITE_SITE_URL?.trim() || DEFAULT_SITE_URL;
 
   return {
     plugins: [
@@ -94,6 +119,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       devPortLogger(),
       devDiscordApiPlugin(botToken),
+      seoSiteUrlPlugin(siteUrl),
     ],
     // 監聽 0.0.0.0，讓同一區網（同 Wi-Fi）的手機可用「電腦區網 IP:Port」連入
     server: {

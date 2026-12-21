@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, FileText, Shield } from "lucide-react";
+import { usePageMeta } from "../../hooks/usePageMeta";
 
 interface LegalPageProps {
   defaultTab: "privacy" | "terms";
@@ -9,6 +10,18 @@ interface LegalPageProps {
 export const LegalPage = ({ defaultTab }: LegalPageProps) => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"privacy" | "terms">(defaultTab);
+
+  usePageMeta({
+    title:
+      activeTab === "privacy"
+        ? "隱私權政策｜ClockTown 鐘樓鎮"
+        : "服務條款｜ClockTown 鐘樓鎮",
+    description:
+      activeTab === "privacy"
+        ? "ClockTown 鐘樓鎮《血染鐘樓》線上魔典與 Discord 語音連動服務之隱私權政策。"
+        : "ClockTown 鐘樓鎮《血染鐘樓》線上魔典與 Discord 語音連動服務之服務條款。",
+    canonicalPath: activeTab === "privacy" ? "/privacy" : "/terms",
+  });
 
   return (
     <div className="relative min-h-screen flex items-center justify-center p-4 sm:p-8 text-foreground">

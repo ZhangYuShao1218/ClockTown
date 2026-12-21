@@ -4,10 +4,17 @@ import { getGameReplay, type GameReplay, type ReplayEvent } from '../../services
 import { AllRoles } from '../../data/roles';
 import { RoleIcon } from '../common/RoleIcon';
 import { formatGameTime } from '../../lib/gameTime';
+import { usePageMeta } from '../../hooks/usePageMeta';
 
 export const ReplayViewer: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+
+  usePageMeta({
+    title: id ? `遊戲覆盤 ${id}｜ClockTown 鐘樓鎮` : '遊戲覆盤｜ClockTown 鐘樓鎮',
+    description: '《血染鐘樓》對局事件與魔典盤面重播檢視器。',
+    robots: 'noindex, nofollow',
+  });
 
   const [replay, setReplay] = useState<GameReplay | null>(null);
   const [loading, setLoading] = useState(true);

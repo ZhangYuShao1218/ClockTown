@@ -8,8 +8,15 @@ import { LobbyGuideModal, type GuideTab } from "./LobbyGuideModal";
 import { scriptLogoSrc } from "../../lib/scriptAssets";
 import { AvatarPicker } from "./AvatarPicker";
 import { AVATAR_MAX_DATA_URL_LENGTH, AVATAR_OPTIONS, resizeImage } from "../../lib/imageResize";
+import { usePageMeta } from "../../hooks/usePageMeta";
 
 export const Lobby = () => {
+  usePageMeta({
+    title: "ClockTown 鐘樓鎮｜血染鐘樓線上魔典與說書人輔助工具",
+    description:
+      "《血染鐘樓》（Blood on the Clocktower）線上魔典與說書人輔助工具。免費即時開房、自動夜晚順序、匿名加入、支援劇本製作與遊戲覆盤，桌機與手機皆可流暢遊玩。",
+    canonicalPath: "/",
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const { user, loading } = useAuth();
