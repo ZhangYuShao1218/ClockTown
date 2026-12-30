@@ -1,5 +1,6 @@
 import { get, update, push, remove } from "firebase/database";
 import { nref } from "./firebase";
+import type { TownReplayPlayerSummary, TownReplaySummary } from "./townService";
 
 export interface BoardSnapshot {
   seatRoles: Record<number, string>;
@@ -38,12 +39,22 @@ export interface ReplayEvent {
 }
 
 export interface GameReplay {
+  replayId?: string;
   roomId: string;
+  townId?: string;
+  seatCount?: number;
+  title?: string;
+  note?: string;
+  battleReportText?: string;
+  storytellerUid?: string;
+  storytellerName?: string;
   scriptId?: string;
   scriptName?: string;
   createdAt: number;
+  endedAt?: number;
   winner?: 'good' | 'evil' | null;
   players: Record<string, { uid: string; name: string; seat?: number; roleId?: string }>;
+  playersSummary?: TownReplayPlayerSummary[];
   timeline: ReplayEvent[];
 }
 
@@ -197,12 +208,24 @@ export const clearReplayTimeline = async (roomId: string) => {
 };
 
 /**
- * Fetch full game replay from room data
+ * Fetch full game replay from permanent town replays or live room data
  */
-export const getGameReplay = async (roomId: string): Promise<GameReplay | null> => {
+export const getGameReplay = async (idOrRoomId: string): Promise<GameReplay | null> => {
   try {
+    const savedSnap = await get(nref(`replays/${idOrRoomId}`));
+    if (savedSnap.exists()) {
+      const saved = savedSnap.val() as GameReplay;
+      const timeline: ReplayEvent[] = Array.isArray(saved.timeline)
+        ? saved.timeline
+        : Object.values((saved.timeline || {}) as Record<string, ReplayEvent>);
+      return {
+        ...saved,
+        timeline: [...timeline].sort((a, b) => a.timestamp - b.timestamp),
+      };
+    }
+
     // 只讀覆盤需要的節點；整間房含聊天紀錄，覆盤每走一步都抓會很浪費
-    const base = `rooms/${roomId}`;
+    const base = `rooms/${idOrRoomId}`;
     const [publicSnap, playersSnap, timelineSnap] = await Promise.all([
       get(nref(`${base}/public`)),
       get(nref(`${base}/players`)),
@@ -218,7 +241,7 @@ export const getGameReplay = async (roomId: string): Promise<GameReplay | null> 
     })).sort((a, b) => a.timestamp - b.timestamp);
 
     return {
-      roomId,
+      roomId: idOrRoomId,
       scriptId: data.public?.scriptId,
       scriptName: data.public?.currentScript,
       createdAt: data.public?.createdAt || Date.now(),
@@ -230,6 +253,185 @@ export const getGameReplay = async (roomId: string): Promise<GameReplay | null> 
     console.error("Failed to get game replay", e);
     return null;
   }
+};
+
+/**
+ * Save a room's replay & match summary permanently to a Town
+ */
+export const saveRoomReplayToTown = async (params: {
+  roomId: string;
+  townId: string;
+  storytellerUid: string;
+  storytellerName: string;
+  title: string;
+  winner: 'good' | 'evil' | null;
+  note?: string;
+  battleReportText?: string;
+  tags?: string[];
+  playersSummaryOverride?: TownReplayPlayerSummary[];
+  scriptOverride?: { scriptId?: string; scriptName?: string };
+}): Promise<string> => {
+  const replay = await getGameReplay(params.roomId);
+  if (!replay) {
+    throw new Error("找不到房間資料，無法儲存戰報。");
+  }
+
+  let timeline = replay.timeline;
+  if (timeline.length === 0) {
+    const snap = await captureBoardSnapshot(params.roomId);
+    timeline = [
+      {
+        dayNumber: 0,
+        timePhase: 'day',
+        type: 'GAME_START',
+        title: '戰報紀錄快照',
+        description: '由說書人儲存當下盤面狀態。',
+        timestamp: Date.now(),
+        snapshot: snap,
+      },
+    ];
+  }
+
+  // 從魔典、座位數或最後一個快照補齊並過濾合法座位（排除空座與舊的多餘座位）
+  const [grimoireSnap, townMembersSnap, seatCountSnap] = await Promise.all([
+    get(nref(`rooms/${params.roomId}/private/grimoire`)),
+    get(nref(`townStorytellers/${params.townId}`)),
+    get(nref(`rooms/${params.roomId}/public/seatCount`)),
+  ]);
+  const grimoire = (grimoireSnap.val() || {}) as Record<string, { roleId?: string }>;
+  const townMembers = (townMembersSnap.val() || {}) as Record<string, unknown>;
+  const lastSnapshotRoles = timeline[timeline.length - 1]?.snapshot?.seatRoles || {};
+
+  const rawPlayersSummary: TownReplayPlayerSummary[] = params.playersSummaryOverride
+    ? params.playersSummaryOverride
+    : Object.values(replay.players || {})
+        .filter((p) => p && typeof p.seat === 'number')
+        .sort((a, b) => (a.seat || 0) - (b.seat || 0))
+        .map((p) => {
+          const seatKey = String(p.seat);
+          const roleId =
+            grimoire[seatKey]?.roleId ||
+            lastSnapshotRoles[p.seat as number] ||
+            p.roleId;
+          const isTownMember = Boolean(p.uid && townMembers[p.uid]);
+          return {
+            ...(p.uid ? { uid: p.uid } : {}),
+            name: p.name,
+            seat: p.seat,
+            isTownMember,
+            ...(roleId ? { roleId } : {}),
+          };
+        });
+
+  const maxSeatFromSummary = rawPlayersSummary.reduce(
+    (max, p) => (typeof p.seat === 'number' && p.seat > max ? p.seat : max),
+    0,
+  );
+  const actualSeatCount =
+    maxSeatFromSummary > 0
+      ? maxSeatFromSummary
+      : Number(seatCountSnap.val()) || Object.keys(replay.players || {}).length || 0;
+
+  // 過濾快照中超出 actualSeatCount 的舊座位資料
+  const filterSeatRecord = <T,>(rec: Record<number, T> | undefined): Record<number, T> => {
+    const out: Record<number, T> = {};
+    if (!rec || actualSeatCount <= 0) return rec || out;
+    Object.entries(rec).forEach(([k, v]) => {
+      const n = Number(k);
+      if (n >= 1 && n <= actualSeatCount && v !== undefined && v !== null) {
+        out[n] = v;
+      }
+    });
+    return out;
+  };
+
+  const cleanedTimeline: ReplayEvent[] = timeline.map((ev) => ({
+    ...ev,
+    snapshot: {
+      seatRoles: filterSeatRecord(ev.snapshot?.seatRoles),
+      seatStatus: filterSeatRecord(ev.snapshot?.seatStatus),
+      seatTokens: filterSeatRecord(ev.snapshot?.seatTokens),
+    },
+  }));
+
+  // Firebase RTDB 不允許物件內含 undefined 欄位，需過濾乾淨
+  const playersSummary: TownReplayPlayerSummary[] = rawPlayersSummary.map((p) => ({
+    name: p.name || '未知玩家',
+    ...(typeof p.seat === 'number' ? { seat: p.seat } : {}),
+    ...(p.uid ? { uid: p.uid } : {}),
+    ...(p.roleId ? { roleId: p.roleId } : {}),
+    ...(p.customRoleName !== undefined && p.customRoleName.trim()
+      ? { customRoleName: p.customRoleName.trim() }
+      : {}),
+    ...(p.finalAlignment ? { finalAlignment: p.finalAlignment } : {}),
+    ...(typeof p.isTownMember === 'boolean' ? { isTownMember: p.isTownMember } : {}),
+  }));
+
+  const cleanedPlayers: Record<string, { uid: string; name: string; seat?: number; roleId?: string }> = {};
+  Object.entries(replay.players || {}).forEach(([k, p]) => {
+    if (p && typeof p.seat === 'number' && p.seat >= 1 && (actualSeatCount <= 0 || p.seat <= actualSeatCount)) {
+      cleanedPlayers[k] = {
+        uid: p.uid || k,
+        name: p.name,
+        seat: p.seat,
+        ...(p.roleId ? { roleId: p.roleId } : {}),
+      };
+    }
+  });
+
+  const newReplayRef = push(nref("replays"));
+  const replayId = newReplayRef.key;
+  if (!replayId) {
+    throw new Error("無法產生戰報 ID。");
+  }
+
+  const now = Date.now();
+  const finalScriptId = params.scriptOverride?.scriptId || replay.scriptId;
+  const finalScriptName = params.scriptOverride?.scriptName || replay.scriptName;
+  const fullReplay: GameReplay = {
+    ...replay,
+    ...(finalScriptId ? { scriptId: finalScriptId } : {}),
+    ...(finalScriptName ? { scriptName: finalScriptName } : {}),
+    replayId,
+    townId: params.townId,
+    seatCount: actualSeatCount,
+    title: params.title.trim() || `${finalScriptName || '血染鐘樓'} 對局`,
+    note: params.note?.trim() || "",
+    ...(params.battleReportText?.trim() ? { battleReportText: params.battleReportText.trim() } : {}),
+    storytellerUid: params.storytellerUid,
+    storytellerName: params.storytellerName,
+    winner: params.winner,
+    endedAt: now,
+    players: cleanedPlayers,
+    playersSummary,
+    timeline: cleanedTimeline,
+  };
+
+  const summary: TownReplaySummary = {
+    replayId,
+    roomId: params.roomId,
+    townId: params.townId,
+    title: fullReplay.title || "血染鐘樓對局",
+    ...(finalScriptId ? { scriptId: finalScriptId } : {}),
+    ...(finalScriptName ? { scriptName: finalScriptName } : {}),
+    winner: params.winner,
+    playerCount: playersSummary.length || Object.keys(replay.players || {}).length,
+    storytellerUid: params.storytellerUid,
+    storytellerName: params.storytellerName,
+    ...(fullReplay.note ? { note: fullReplay.note } : {}),
+    ...(fullReplay.battleReportText ? { battleReportText: fullReplay.battleReportText } : {}),
+    ...(params.tags && params.tags.length > 0 ? { tags: params.tags } : {}),
+    createdAt: replay.createdAt,
+    endedAt: now,
+    playersSummary,
+  };
+
+  await update(nref(), {
+    [`replays/${replayId}`]: fullReplay,
+    [`townReplays/${params.townId}/${replayId}`]: summary,
+  });
+
+  return replayId;
 };
 
 /**

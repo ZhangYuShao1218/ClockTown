@@ -44,13 +44,18 @@ export const postTownSquareAnnouncement = async (
   });
 };
 
-export const createRoom = async (hostId: string, hostName: string, hostAvatarUrl?: string | null): Promise<string> => {
+export const createRoom = async (
+  hostId: string,
+  hostName: string,
+  hostAvatarUrl?: string | null,
+  townInfo?: { townId: string; townName: string } | null,
+): Promise<string> => {
   const roomId = generateRoomId();
   const roomRef = nref(`rooms/${roomId}`);
 
   const snapshot = await get(roomRef);
   if (snapshot.exists()) {
-    return createRoom(hostId, hostName, hostAvatarUrl);
+    return createRoom(hostId, hostName, hostAvatarUrl, townInfo);
   }
 
   const initialRoomState = {
@@ -61,6 +66,8 @@ export const createRoom = async (hostId: string, hostName: string, hostAvatarUrl
       timePhase: "day",
       isNight: false,
       hostId: hostId,
+      townId: townInfo?.townId || null,
+      townName: townInfo?.townName || null,
       scriptId: "trouble_brewing",
       customScript: null,
       seatCount: 12,

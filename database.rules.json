@@ -23,6 +23,92 @@
               }
             }
           }
+        },
+        "userProfiles": {
+          ".read": "auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous'"
+          }
+        },
+        "towns": {
+          ".read": "auth != null",
+          "$townId": {
+            ".write": "auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true",
+            "name": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "description": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "icon": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "passcodeHash": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "storytellersPublic": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "membersPublic": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "statsPublic": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "requireJoinApproval": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            },
+            "customTags": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (data.parent().child('mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            }
+          }
+        },
+        "townSecrets": {
+          "$townId": {
+            ".read": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')",
+            ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+          }
+        },
+        "townStorytellers": {
+          ".read": "auth != null",
+          "$townId": {
+            "$uid": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous') || (auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('envs/' + $env + '/towns/' + $townId + '/requireJoinApproval').val() === false && newData.child('role').val() === 'villager')"
+            }
+          }
+        },
+        "storytellerTownMap": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (auth.token.firebase.sign_in_provider != 'anonymous' && ((newData.exists() && root.child('envs/' + $env + '/towns/' + newData.child('townId').val() + '/mayorUid').val() === auth.uid) || (!newData.exists() && data.exists() && root.child('envs/' + $env + '/towns/' + data.child('townId').val() + '/mayorUid').val() === auth.uid) || (auth.uid === $uid && newData.exists() && newData.child('role').val() === 'villager' && root.child('envs/' + $env + '/towns/' + newData.child('townId').val() + '/requireJoinApproval').val() === false)))"
+          }
+        },
+        "townApplications": {
+          "$townId": {
+            ".read": "auth != null && (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid || (auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true))",
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous') || (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous')"
+            }
+          }
+        },
+        "townReplays": {
+          "$townId": {
+            ".read": "auth != null",
+            "$replayId": {
+              ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('envs/' + $env + '/townStorytellers/' + $townId + '/' + auth.uid + '/role').val() === 'mayor' || root.child('envs/' + $env + '/townStorytellers/' + $townId + '/' + auth.uid + '/role').val() === 'storyteller') && (newData.exists() || data.child('storytellerUid').val() === auth.uid || root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid))",
+              "tags": {
+                ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (auth.token.firebase.sign_in_provider != 'anonymous' && (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid || data.parent().child('storytellerUid').val() === auth.uid))"
+              }
+            }
+          }
+        },
+        "replays": {
+          "$replayId": {
+            ".read": "auth != null",
+            ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (auth.token.firebase.sign_in_provider != 'anonymous' && ((newData.exists() && (root.child('envs/' + $env + '/townStorytellers/' + newData.child('townId').val() + '/' + auth.uid + '/role').val() === 'mayor' || root.child('envs/' + $env + '/townStorytellers/' + newData.child('townId').val() + '/' + auth.uid + '/role').val() === 'storyteller')) || (!newData.exists() && data.exists() && (data.child('storytellerUid').val() === auth.uid || root.child('envs/' + $env + '/towns/' + data.child('townId').val() + '/mayorUid').val() === auth.uid))))"
+          }
         }
       }
     }

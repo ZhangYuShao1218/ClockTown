@@ -1,6 +1,17 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, signInAnonymously } from "firebase/auth";
-import { getDatabase, ref } from "firebase/database";
+import {
+  getAuth,
+  signInAnonymously,
+  GoogleAuthProvider,
+  signInWithPopup,
+  linkWithPopup,
+  signInWithCredential,
+  signOut,
+  setPersistence,
+  browserLocalPersistence,
+  type User,
+} from "firebase/auth";
+import { getDatabase, ref, update } from "firebase/database";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 
 const firebaseConfig = {
@@ -40,6 +51,9 @@ if (recaptchaSiteKey) {
 }
 
 export const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence).catch((err) =>
+  console.error("設定登入持久化失敗:", err),
+);
 export const db = getDatabase(app);
 
 /**
@@ -62,6 +76,9 @@ export const np = (path: string) => `${DB_ROOT}/${path.replace(/^\/+/, "")}`;
 export const nref = (path?: string) =>
   path ? ref(db, np(path)) : ref(db, DB_ROOT);
 
+export const ADMIN_EMAIL =
+  (import.meta.env.VITE_ADMIN_CONTACT_EMAIL as string | undefined)?.trim() || "sar0977@gmail.com";
+
 export const loginAnonymously = async () => {
   try {
     const userCredential = await signInAnonymously(auth);
@@ -70,4 +87,63 @@ export const loginAnonymously = async () => {
     console.error("Error signing in anonymously:", error);
     throw error;
   }
+};
+
+export const syncGoogleUserProfile = async (user: User, preferredName?: string) => {
+  if (user.isAnonymous || !user.email) return;
+  const gameId =
+    preferredName?.trim() ||
+    localStorage.getItem("botc_player_name")?.trim() ||
+    user.displayName ||
+    user.email.split("@")[0] ||
+    "說書人";
+  await update(nref(`userProfiles/${user.uid}`), {
+    uid: user.uid,
+    email: user.email.toLowerCase(),
+    displayName: gameId,
+    photoURL: user.photoURL || null,
+    updatedAt: Date.now(),
+  });
+};
+
+export const loginWithGoogle = async (): Promise<User> => {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+
+  let user: User;
+  if (auth.currentUser && auth.currentUser.isAnonymous) {
+    try {
+      const res = await linkWithPopup(auth.currentUser, provider);
+      user = res.user;
+    } catch (error: any) {
+      if (
+        error?.code === "auth/credential-already-in-use" ||
+        error?.code === "auth/email-already-in-use" ||
+        error?.code === "auth/provider-already-linked"
+      ) {
+        const credential = GoogleAuthProvider.credentialFromError(error);
+        if (credential) {
+          const res = await signInWithCredential(auth, credential);
+          user = res.user;
+        } else {
+          const res = await signInWithPopup(auth, provider);
+          user = res.user;
+        }
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    const res = await signInWithPopup(auth, provider);
+    user = res.user;
+  }
+
+  await syncGoogleUserProfile(user).catch((err) =>
+    console.error("同步 Google 使用者資料失敗:", err),
+  );
+  return user;
+};
+
+export const logoutToAnonymous = async () => {
+  await signOut(auth);
 };
