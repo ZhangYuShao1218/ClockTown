@@ -571,7 +571,10 @@ export const TownDetailModal = ({
   if (loading || !townLoaded) {
     return (
       <div
-        onClick={onClose}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       >
         <div
@@ -587,7 +590,10 @@ export const TownDetailModal = ({
   if (!town) {
     return (
       <div
-        onClick={onClose}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       >
         <div
@@ -608,7 +614,10 @@ export const TownDetailModal = ({
 
   return (
     <div
-      onClick={onClose}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6 backdrop-blur-sm"
     >
       <div
