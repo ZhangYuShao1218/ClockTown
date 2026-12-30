@@ -17,6 +17,7 @@ interface PlayerOption {
   uid: string;
   name: string;
   seat?: number | null;
+  isAlive?: boolean;
 }
 
 export interface CheckboxOption {
@@ -40,6 +41,177 @@ interface ChatPlayerSelectModalProps {
   checkboxOptions?: CheckboxOption[];
   onConfirm: (selected: ChatParticipantMeta[]) => Promise<void> | void;
 }
+
+const renderCheckboxOptionPills = (optionsList: CheckboxOption[]) => {
+  if (optionsList.length === 0) return null;
+  return (
+    <div className="pt-1 flex flex-wrap items-center gap-2">
+      {optionsList.map((opt) => (
+        <button
+          key={opt.label}
+          type="button"
+          disabled={opt.disabled}
+          title={opt.tooltip}
+          onClick={() => {
+            if (!opt.disabled) opt.onChange(!opt.checked);
+          }}
+          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors group ${
+            opt.disabled
+              ? 'bg-stone-900/50 border-white/10 text-stone-500 cursor-not-allowed opacity-55'
+              : opt.checked
+                ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-100 cursor-pointer'
+                : 'bg-indigo-950/30 border-indigo-400/30 text-indigo-200/80 hover:bg-indigo-950/50 hover:text-indigo-100 cursor-pointer'
+          }`}
+        >
+          <span
+            className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 transition-colors ${
+              opt.disabled
+                ? 'bg-stone-900 border-white/15 text-transparent'
+                : opt.checked
+                  ? 'bg-indigo-500 border-indigo-300 text-white font-bold shadow-sm'
+                  : 'bg-slate-900 border-indigo-400/40 text-transparent group-hover:border-indigo-300/70'
+            }`}
+          >
+            ✓
+          </span>
+          <span>{opt.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+interface PlayerChecklistProps {
+  label?: string;
+  sortedPlayers: PlayerOption[];
+  selectedUids: string[];
+  onChange: (uids: string[]) => void;
+  minSelect?: number;
+  maxSelect?: number;
+  accent?: 'amber' | 'indigo';
+  showAliveButton?: boolean;
+}
+
+const PlayerChecklist = ({
+  label,
+  sortedPlayers,
+  selectedUids,
+  onChange,
+  minSelect = 1,
+  maxSelect,
+  accent = 'amber',
+  showAliveButton = false,
+}: PlayerChecklistProps) => {
+  const toggleUid = (uid: string) => {
+    if (selectedUids.includes(uid)) {
+      onChange(selectedUids.filter((id) => id !== uid));
+      return;
+    }
+    if (maxSelect !== undefined && selectedUids.length >= maxSelect) return;
+    onChange([...selectedUids, uid]);
+  };
+
+  const hasAliveField = showAliveButton && sortedPlayers.some((p) => p.isAlive !== undefined);
+  const activeBorder =
+    accent === 'indigo' ? 'bg-indigo-600/25 border-indigo-400 text-white' : 'bg-amber-600/25 border-amber-400 text-white';
+  const checkBg =
+    accent === 'indigo'
+      ? 'bg-indigo-500 border-indigo-300 text-white font-bold'
+      : 'bg-amber-500 border-amber-300 text-black font-bold';
+  const countColor = accent === 'indigo' ? 'text-indigo-300' : 'text-amber-300';
+
+  return (
+    <div className="space-y-2">
+      {label && <div className="text-xs font-bold text-stone-200">{label}</div>}
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-stone-400">
+          已選 <strong className={countColor}>{selectedUids.length}</strong> 位
+          {maxSelect !== undefined && minSelect === maxSelect
+            ? `（必須 ${minSelect} 位）`
+            : maxSelect !== undefined
+              ? `（${minSelect}~${maxSelect} 位）`
+              : `（至少 ${minSelect} 位）`}
+        </span>
+        <div className="flex gap-1.5 shrink-0">
+          {maxSelect === undefined && (
+            <button
+              type="button"
+              onClick={() => onChange(sortedPlayers.filter((p) => p.seat != null).map((p) => p.uid))}
+              className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-stone-200 transition-colors"
+            >
+              全選
+            </button>
+          )}
+          {hasAliveField && maxSelect === undefined && (
+            <button
+              type="button"
+              onClick={() =>
+                onChange(sortedPlayers.filter((p) => p.seat != null && p.isAlive !== false).map((p) => p.uid))
+              }
+              className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-stone-200 transition-colors"
+            >
+              僅存活
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-stone-400 hover:text-stone-200 transition-colors"
+          >
+            清除
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+        {sortedPlayers.map((p) => {
+          const checked = selectedUids.includes(p.uid);
+          const atLimit = !checked && maxSelect !== undefined && selectedUids.length >= maxSelect;
+          return (
+            <button
+              key={p.uid}
+              type="button"
+              disabled={atLimit}
+              onClick={() => toggleUid(p.uid)}
+              className={`w-full text-left px-3 py-2 rounded-lg border text-sm flex items-center justify-between transition-colors ${
+                checked
+                  ? activeBorder
+                  : atLimit
+                    ? 'bg-black/25 border-white/5 text-stone-500 cursor-not-allowed opacity-50'
+                    : 'bg-black/40 border-white/10 text-stone-300 hover:bg-white/10'
+              }`}
+            >
+              <span className="font-bold truncate flex items-center gap-1.5">
+                <span className="truncate">
+                  {p.seat != null ? (
+                    <span className="text-amber-300 mr-1">{p.seat}號</span>
+                  ) : (
+                    <span className="text-stone-400 mr-1">旁觀者</span>
+                  )}
+                  <span className={checked ? 'text-white' : 'text-stone-200'}>
+                    {p.name || '未命名玩家'}
+                  </span>
+                </span>
+                {p.isAlive === false && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-400 shrink-0">
+                    已死亡
+                  </span>
+                )}
+              </span>
+              <span
+                className={`w-5 h-5 rounded border flex items-center justify-center text-xs shrink-0 ${
+                  checked ? checkBg : 'border-white/25 text-transparent'
+                }`}
+              >
+                ✓
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 export const ChatPlayerSelectModal = ({
   isOpen,
@@ -71,14 +243,6 @@ export const ChatPlayerSelectModal = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, maxSelect]);
 
-  const toggleUid = (uid: string) => {
-    setSelectedUids((prev) => {
-      if (prev.includes(uid)) return prev.filter((id) => id !== uid);
-      if (maxSelect !== undefined && prev.length >= maxSelect) return prev;
-      return [...prev, uid];
-    });
-  };
-
   const isSelectionValid =
     selectedUids.length >= minSelect &&
     (maxSelect === undefined || selectedUids.length <= maxSelect);
@@ -109,110 +273,16 @@ export const ChatPlayerSelectModal = ({
       <div className="space-y-3">
         <p className="text-xs text-stone-300 leading-relaxed">{description}</p>
 
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-stone-400">
-            已選擇 <strong className="text-amber-300">{selectedUids.length}</strong> 位玩家
-            {maxSelect !== undefined && minSelect === maxSelect
-              ? `（必須選擇 ${minSelect} 位）`
-              : maxSelect !== undefined
-                ? `（${minSelect}~${maxSelect} 位）`
-                : `（至少 ${minSelect} 位）`}
-          </span>
-          <div className="flex gap-2">
-            {maxSelect === undefined && (
-              <button
-                type="button"
-                onClick={() => setSelectedUids(sortedPlayers.filter((p) => p.seat != null).map((p) => p.uid))}
-                className="px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-stone-200 transition-colors"
-              >
-                全選入座
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setSelectedUids([])}
-              className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-stone-400 hover:text-stone-200 transition-colors"
-            >
-              清除
-            </button>
-          </div>
-        </div>
+        <PlayerChecklist
+          sortedPlayers={sortedPlayers}
+          selectedUids={selectedUids}
+          onChange={setSelectedUids}
+          minSelect={minSelect}
+          maxSelect={maxSelect}
+          accent="amber"
+        />
 
-        <div className="space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar pr-1">
-          {sortedPlayers.map((p) => {
-            const checked = selectedUids.includes(p.uid);
-            const atLimit = !checked && maxSelect !== undefined && selectedUids.length >= maxSelect;
-            return (
-              <button
-                key={p.uid}
-                type="button"
-                disabled={atLimit}
-                onClick={() => toggleUid(p.uid)}
-                className={`w-full text-left px-3 py-2 rounded-lg border text-sm flex items-center justify-between transition-colors ${
-                  checked
-                    ? 'bg-amber-600/25 border-amber-400 text-white'
-                    : atLimit
-                      ? 'bg-black/25 border-white/5 text-stone-500 cursor-not-allowed opacity-50'
-                      : 'bg-black/40 border-white/10 text-stone-300 hover:bg-white/10'
-                }`}
-              >
-                <span className="font-bold truncate">
-                  {p.seat != null ? `${p.seat}號 ` : '旁觀者 '}
-                  {p.name || '未命名玩家'}
-                </span>
-                <span
-                  className={`w-5 h-5 rounded border flex items-center justify-center text-xs shrink-0 ${
-                    checked
-                      ? 'bg-amber-500 border-amber-300 text-black font-bold'
-                      : 'border-white/25 text-transparent'
-                  }`}
-                >
-                  ✓
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {(() => {
-          const optionsList = checkboxOptions ?? (checkboxOption ? [checkboxOption] : []);
-          if (optionsList.length === 0) return null;
-          return (
-            <div className="pt-1 flex flex-wrap items-center gap-2">
-              {optionsList.map((opt) => (
-                <button
-                  key={opt.label}
-                  type="button"
-                  disabled={opt.disabled}
-                  title={opt.tooltip}
-                  onClick={() => {
-                    if (!opt.disabled) opt.onChange(!opt.checked);
-                  }}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors group ${
-                    opt.disabled
-                      ? 'bg-stone-900/50 border-white/10 text-stone-500 cursor-not-allowed opacity-55'
-                      : opt.checked
-                        ? 'bg-indigo-950/70 border-indigo-400/70 text-indigo-100 cursor-pointer'
-                        : 'bg-indigo-950/30 border-indigo-400/30 text-indigo-200/80 hover:bg-indigo-950/50 hover:text-indigo-100 cursor-pointer'
-                  }`}
-                >
-                  <span
-                    className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 transition-colors ${
-                      opt.disabled
-                        ? 'bg-stone-900 border-white/15 text-transparent'
-                        : opt.checked
-                          ? 'bg-indigo-500 border-indigo-300 text-white font-bold shadow-sm'
-                          : 'bg-slate-900 border-indigo-400/40 text-transparent group-hover:border-indigo-300/70'
-                    }`}
-                  >
-                    ✓
-                  </span>
-                  <span>{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          );
-        })()}
+        {renderCheckboxOptionPills(checkboxOptions ?? (checkboxOption ? [checkboxOption] : []))}
 
         <div className="flex justify-center pt-3 border-t border-white/10">
           <button
@@ -222,6 +292,107 @@ export const ChatPlayerSelectModal = ({
             className="px-6 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:bg-amber-900/40 disabled:text-white/40 text-white text-sm font-bold transition-colors"
           >
             {submitting ? '發起中...' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+};
+
+interface SecretVoteSetupModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  players: PlayerOption[];
+  checkboxOptions: CheckboxOption[];
+  onConfirm: (voters: ChatParticipantMeta[], candidates: ChatParticipantMeta[]) => Promise<void> | void;
+}
+
+export const SecretVoteSetupModal = ({
+  isOpen,
+  onClose,
+  players,
+  checkboxOptions,
+  onConfirm,
+}: SecretVoteSetupModalProps) => {
+  const [voterUids, setVoterUids] = useState<string[]>([]);
+  const [candidateUids, setCandidateUids] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+
+  const sortedPlayers = [...players].sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999));
+
+  useEffect(() => {
+    if (isOpen) {
+      const seatedUids = sortedPlayers.filter((p) => p.seat != null).map((p) => p.uid);
+      setVoterUids(seatedUids);
+      setCandidateUids(seatedUids);
+      setSubmitting(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const isSelectionValid = voterUids.length >= 1 && candidateUids.length >= 1;
+
+  const toMeta = (uids: string[]): ChatParticipantMeta[] =>
+    sortedPlayers
+      .filter((p) => uids.includes(p.uid))
+      .map((p) => ({ uid: p.uid, name: p.name || '未命名玩家', seat: p.seat ?? null }));
+
+  const handleConfirm = async () => {
+    if (!isSelectionValid || submitting) return;
+    try {
+      setSubmitting(true);
+      await onConfirm(toMeta(voterUids), toMeta(candidateUids));
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={() => !submitting && onClose()}
+      maxWidth="max-w-2xl"
+      bodyPad="px-5 pt-4 pb-3"
+      showCloseButton
+      title={<span className="text-indigo-300 font-bold text-lg">發起秘密投票</span>}
+    >
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+            <PlayerChecklist
+              label="投票者"
+              sortedPlayers={sortedPlayers}
+              selectedUids={voterUids}
+              onChange={setVoterUids}
+              minSelect={1}
+              accent="amber"
+              showAliveButton
+            />
+          </div>
+          <div className="rounded-xl border border-indigo-400/25 bg-indigo-950/15 p-3">
+            <PlayerChecklist
+              label="候選人"
+              sortedPlayers={sortedPlayers}
+              selectedUids={candidateUids}
+              onChange={setCandidateUids}
+              minSelect={1}
+              accent="indigo"
+              showAliveButton
+            />
+          </div>
+        </div>
+
+        {renderCheckboxOptionPills(checkboxOptions)}
+
+        <div className="flex justify-center pt-3 border-t border-white/10">
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={!isSelectionValid || submitting}
+            className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-900/40 disabled:text-white/40 text-white text-base font-bold transition-colors"
+          >
+            {submitting ? '發起中...' : '發起投票'}
           </button>
         </div>
       </div>
@@ -577,7 +748,7 @@ interface SecretVoteCardProps {
   userUid: string;
   isHost?: boolean;
   compact?: boolean;
-  onSelectTarget: (targetUid: string) => void;
+  onSelectTarget: (targetUid: string | null) => void;
   onConfirmReveal?: () => void;
   onResetRound?: () => void;
   onCloseVote?: () => void;
@@ -604,11 +775,11 @@ export const SecretVoteCard = ({
   const isRevealed = Boolean(vote.revealed);
   const showTally = vote.showTally !== false;
   const showBallots = showTally && Boolean(vote.showBallots);
-  const canViewTally = showTally || isHost || vote.hostUid === userUid;
+  const isStoryteller = isHost || vote.hostUid === userUid;
+  const canViewTally = showTally || isStoryteller;
   const isParticipant = Boolean(vote.participants?.[userUid]);
   const myTargetUid = votesMap[userUid];
   const votedCount = participants.filter((p) => Boolean(votesMap[p.uid])).length;
-  const round = vote.round || 1;
 
   const tally = new Map<string, number>();
   if (isRevealed) {
@@ -624,47 +795,54 @@ export const SecretVoteCard = ({
     <div
       className={
         compact
-          ? 'max-w-[85%] rounded-2xl px-3.5 py-2.5 border bg-slate-900/90 border-indigo-400/45 shadow-md space-y-2 text-xs'
+          ? 'max-w-[85%] rounded-2xl px-3.5 py-2.5 border bg-slate-900/90 border-indigo-400/45 shadow-md space-y-2 text-[15px]'
           : 'w-full sm:w-[440px] max-w-full rounded-2xl px-5 py-4 border bg-slate-900/95 border-indigo-400/45 shadow-2xl space-y-3.5'
       }
     >
       <div className="flex items-center justify-between gap-2">
-        <div className={`flex items-center gap-1.5 text-indigo-300 font-bold ${compact ? 'text-sm' : 'text-base'}`}>
+        <div className={`flex items-center gap-1.5 text-indigo-300 font-bold ${compact ? 'text-base' : 'text-lg'}`}>
           <SecretVoteIcon className={compact ? 'w-4 h-4 shrink-0' : 'w-5 h-5 shrink-0'} />
-          <span>秘密投票{round > 1 ? ` · 第 ${round} 局` : ''}</span>
+          <span>秘密投票</span>
         </div>
         <span
-          className={`px-2.5 py-0.5 rounded-full text-xs font-bold border shrink-0 ${
+          className={`px-2.5 py-0.5 rounded-full text-sm font-bold border shrink-0 ${
             isRevealed
               ? 'bg-emerald-950/80 border-emerald-400/50 text-emerald-300'
               : 'bg-indigo-950/80 border-indigo-400/50 text-indigo-200'
           }`}
         >
-          {isRevealed ? '已公開' : `投票中 (${votedCount}/${participants.length})`}
+          {isRevealed ? '已公開' : isStoryteller ? `投票中 (${votedCount}/${participants.length})` : '投票中'}
         </span>
       </div>
 
       {!isRevealed ? (
         <div className="space-y-3 pt-2 border-t border-white/10">
-          {/* 所有人都看得到誰能投票（非投票者不可點擊；投票對象為全場玩家） */}
+          {/* 所有人都看得到誰能投票（非投票者不可點擊；投票對象為候選人） */}
           {compact ? (
             <div className="space-y-1">
               {participants.map((p) => {
                 const hasVoted = Boolean(votesMap[p.uid]);
                 return (
                   <div key={p.uid} className="flex items-center justify-between gap-3">
-                    <span className="text-stone-200 font-bold truncate">{formatParticipantLabel(p)}</span>
-                    <span className={hasVoted ? 'text-indigo-300/90 shrink-0' : 'text-stone-500 shrink-0'}>
-                      {hasVoted ? '已投票' : '未投票'}
+                    <span className="font-bold truncate">
+                      {p.seat != null && <span className="text-amber-300 mr-1">{p.seat}號</span>}
+                      <span className="text-stone-100">{p.name}</span>
                     </span>
+                    {canViewTally ? (
+                      <span className={hasVoted ? 'text-indigo-300/90 shrink-0' : 'text-stone-500 shrink-0'}>
+                        {hasVoted ? '已投票' : '未投票'}
+                      </span>
+                    ) : (
+                      <span className="text-indigo-300/80 font-bold shrink-0">?</span>
+                    )}
                   </div>
                 );
               })}
             </div>
           ) : (
             <>
-              <div className="text-xs text-stone-300">
-                {isParticipant ? '請選擇你要秘密投票的對象（全場玩家）：' : '本次可投票玩家（投票內容保密中）：'}
+              <div className="text-[15px] text-stone-300">
+                {isParticipant ? '請選擇你要秘密投票的對象（點擊已選對象可取消）：' : '本次可投票玩家（投票內容保密中）：'}
               </div>
               {isParticipant ? (
                 <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scrollbar pr-0.5">
@@ -674,44 +852,61 @@ export const SecretVoteCard = ({
                       <button
                         key={candidate.uid}
                         type="button"
-                        onClick={() => onSelectTarget(candidate.uid)}
-                        className={`px-3 py-2 rounded-xl border text-xs font-bold truncate text-left transition-colors ${
+                        onClick={() => onSelectTarget(selected ? null : candidate.uid)}
+                        className={`px-3 py-2 rounded-xl border text-[15px] font-bold truncate text-left transition-colors ${
                           selected
                             ? 'bg-indigo-600/45 border-indigo-400 text-white shadow'
                             : 'bg-black/45 border-white/15 text-stone-200 hover:bg-white/10 hover:border-indigo-400/50'
                         }`}
                         title={formatParticipantLabel(candidate)}
                       >
-                        {formatParticipantLabel(candidate)}
+                        {candidate.seat != null && (
+                          <span className={selected ? 'text-amber-200 mr-1' : 'text-amber-300 mr-1'}>
+                            {candidate.seat}號
+                          </span>
+                        )}
+                        <span className={selected ? 'text-white' : 'text-stone-100'}>
+                          {candidate.name}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scrollbar pr-0.5">
-                  {participants.map((voter) => {
-                    const hasVoted = Boolean(votesMap[voter.uid]);
-                    return (
-                      <div
-                        key={voter.uid}
-                        className="px-3 py-2 rounded-xl border bg-black/40 border-white/10 text-xs flex items-center justify-between gap-1.5"
-                        title={formatParticipantLabel(voter)}
-                      >
-                        <span className="text-stone-200 font-bold truncate">
-                          {formatParticipantLabel(voter)}
-                        </span>
-                        <span className={`text-[11px] shrink-0 ${hasVoted ? 'text-indigo-300' : 'text-stone-500'}`}>
-                          {hasVoted ? '✓' : '…'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {isParticipant && myTargetUid && (
-                <div className="text-xs text-indigo-200/90 text-center">
-                  已秘密投票（{formatParticipantLabel(candidatesMap[myTargetUid] || { uid: myTargetUid, name: '未知' })}），公開前可更改
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scrollbar pr-0.5">
+                    {participants.map((voter) => {
+                      const hasVoted = Boolean(votesMap[voter.uid]);
+                      return (
+                        <div
+                          key={voter.uid}
+                          className="px-3 py-2 rounded-xl border bg-black/40 border-white/10 text-[15px] flex items-center justify-between gap-1.5"
+                          title={formatParticipantLabel(voter)}
+                        >
+                          <span className="font-bold truncate">
+                            {voter.seat != null && (
+                              <span className="text-amber-300 mr-1">{voter.seat}號</span>
+                            )}
+                            <span className="text-stone-100">{voter.name}</span>
+                          </span>
+                          <span
+                            className={`text-sm font-bold shrink-0 ${
+                              !canViewTally
+                                ? 'text-indigo-300/80'
+                                : hasVoted
+                                  ? 'text-indigo-300'
+                                  : 'text-stone-500'
+                            }`}
+                          >
+                            {!canViewTally ? '?' : hasVoted ? '✓' : '…'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="text-sm text-stone-400 leading-relaxed">
+                    可被投對象：{candidates.map(formatParticipantLabel).join('、')}
+                  </div>
                 </div>
               )}
 
@@ -720,7 +915,7 @@ export const SecretVoteCard = ({
                   <button
                     type="button"
                     onClick={onConfirmReveal}
-                    className="px-6 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow transition-colors"
+                    className="px-6 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-base font-bold shadow transition-colors"
                   >
                     確認公開
                   </button>
@@ -735,7 +930,7 @@ export const SecretVoteCard = ({
             tally.size > 0 && (
               <div className="space-y-1.5">
                 {!showTally && (
-                  <div className="text-[11px] text-amber-300/90 font-bold">
+                  <div className="text-sm text-amber-300/90 font-bold">
                     僅說書人可見得票數（玩家端已隱藏）
                   </div>
                 )}
@@ -747,7 +942,7 @@ export const SecretVoteCard = ({
                       return (
                         <span
                           key={targetUid}
-                          className="px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold"
+                          className="px-2 py-0.5 rounded bg-indigo-950/80 border border-indigo-400/40 text-indigo-200 text-sm font-bold"
                         >
                           {target ? formatParticipantLabel(target) : targetUid}：{count} 票
                         </span>
@@ -757,7 +952,7 @@ export const SecretVoteCard = ({
               </div>
             )
           ) : (
-            <div className="px-2.5 py-1.5 rounded-lg bg-indigo-950/40 border border-indigo-400/25 text-indigo-200/80 text-[11px] text-center font-bold">
+            <div className="px-2.5 py-1.5 rounded-lg bg-indigo-950/40 border border-indigo-400/25 text-indigo-200/80 text-sm text-center font-bold">
               得票數不公開（僅說書人可見）
             </div>
           )}
@@ -768,7 +963,7 @@ export const SecretVoteCard = ({
               return (
                 <div
                   key={p.uid}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/45 border border-white/10 text-xs"
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/45 border border-white/10 text-[15px]"
                 >
                   <span className="text-stone-200 font-bold truncate">
                     {formatParticipantLabel(p)}
@@ -791,7 +986,7 @@ export const SecretVoteCard = ({
                 <button
                   type="button"
                   onClick={onResetRound}
-                  className="min-w-[112px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors"
+                  className="min-w-[112px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-base font-bold transition-colors"
                 >
                   再來一次
                 </button>
@@ -800,7 +995,7 @@ export const SecretVoteCard = ({
                 <button
                   type="button"
                   onClick={onCloseVote}
-                  className="min-w-[112px] px-5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/15 text-stone-200 text-sm font-bold transition-colors"
+                  className="min-w-[112px] px-5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-white/15 text-stone-200 text-base font-bold transition-colors"
                 >
                   結束投票
                 </button>

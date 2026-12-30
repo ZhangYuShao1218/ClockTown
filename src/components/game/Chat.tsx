@@ -26,6 +26,7 @@ import {
   ChatPlayerSelectModal,
   RpsGameCard,
   SecretVoteCard,
+  SecretVoteSetupModal,
 } from './ChatMiniGameCards';
 import {
   subscribeCustomChannels,
@@ -1056,16 +1057,12 @@ export const Chat = ({
         />
       )}
 
-      {/* 發起秘密投票選擇玩家 Modal（僅限說書人，僅列出入座玩家） */}
+      {/* 發起秘密投票選擇玩家與候選人 Modal（僅限說書人，列出所有入座玩家含已入座的說書人） */}
       {isHost && (
-        <ChatPlayerSelectModal
+        <SecretVoteSetupModal
           isOpen={isSecretVoteModalOpen}
           onClose={() => setIsSecretVoteModalOpen(false)}
-          title="發起秘密投票"
-          description="選擇可參與投票的玩家（投票對象包含所有入座玩家），說書人確認後可依設定公開或保密得票結果。"
-          confirmLabel="發起投票"
-          players={players.filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)}
-          minSelect={2}
+          players={players.filter((p) => p.uid && p.seat != null)}
           checkboxOptions={[
             {
               label: '公開得票',
@@ -1086,18 +1083,14 @@ export const Chat = ({
               onChange: setSecretVoteShowBallots,
             },
           ]}
-          onConfirm={async (selected) => {
-            const allSeatedCandidates = players
-              .filter((p) => p.uid && p.uid !== (hostPlayer?.uid || userUid) && p.seat != null)
-              .sort((a, b) => (a.seat ?? 999) - (b.seat ?? 999))
-              .map((p) => ({ uid: p.uid, name: p.name || '未命名玩家', seat: p.seat ?? null }));
+          onConfirm={async (voters, candidates) => {
             await createSecretVote({
               roomId,
               channelId: 'town_square',
               hostUid: userUid,
               hostName: userName,
-              participants: selected,
-              candidates: allSeatedCandidates,
+              participants: voters,
+              candidates,
               showTally: secretVoteShowTally,
               showBallots: secretVoteShowTally ? secretVoteShowBallots : false,
               serverNowMs: Date.now() + serverTimeOffset,

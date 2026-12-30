@@ -188,7 +188,7 @@ export async function createSecretVote(params: {
     senderUid: hostUid,
     senderName: hostName,
     secretVoteId: voteId,
-    text: `發起了秘密投票（${participants.length} 人參與）`,
+    text: `發起了秘密投票（${participants.length} 人可投，${Object.keys(candidatesMap).length} 人可被投）`,
     timestamp: serverTimestamp(),
   });
 
@@ -200,7 +200,7 @@ export async function submitSecretVote(
   roomId: string,
   voteId: string,
   uid: string,
-  targetUid: string
+  targetUid: string | null
 ): Promise<void> {
   await update(nref(), {
     [`rooms/${roomId}/secretVotes/${voteId}/votes/${uid}`]: targetUid,
