@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { onValue } from 'firebase/database';
+import { onValue, get } from 'firebase/database';
 import { nref } from '../../services/firebase';
 import {
   DndContext,
@@ -24,13 +24,16 @@ import {
   setRoomReplayStep,
   stopRoomReplay,
   reorderReplayTimeline,
+  saveRoomReplayToTown,
   type ReplayEvent
 } from '../../services/replayService';
+import { type TownReplayPlayerSummary } from '../../services/townService';
 import { updateGameTime, saveBattleReport } from '../../services/roomService';
 import { formatGameTime, getNextGameTime, getPrevGameTime } from '../../lib/gameTime';
 import { AllRoles } from '../../data/roles';
 import type { Script } from '../../data/types';
 import type { SeatToken } from './SeatTokenModal';
+import { TownReplayEditorModal } from '../town/TownReplayEditorModal';
 import {
   findRoleByNameOrId,
   generateBattleReportDraft,
@@ -51,6 +54,10 @@ interface GameTimelineLoggerProps {
   script?: Script;
   isReplayActive: boolean;
   replayMode?: any;
+  townId?: string | null;
+  townName?: string | null;
+  storytellerUid?: string;
+  storytellerName?: string;
 }
 
 type TargetType = number | 'good' | 'evil' | 'storyteller';
@@ -117,10 +124,80 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
   voteHistory,
   script,
   isReplayActive,
-  replayMode
+  replayMode,
+  townId,
+  townName,
+  storytellerUid,
+  storytellerName,
 }) => {
   const [timeline, setTimeline] = useState<ReplayEvent[]>([]);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [isSaveTownModalOpen, setIsSaveTownModalOpen] = useState(false);
+  const [townReplayTitle, setTownReplayTitle] = useState('');
+  const [townBattleReportText, setTownBattleReportText] = useState('');
+  const [seatSummaries, setSeatSummaries] = useState<TownReplayPlayerSummary[]>([]);
+
+  const buildCurrentBattleReportPlainText = () => {
+    const templateDraft = generateBattleReportDraft({
+      events: timeline,
+      players,
+      grimoireState,
+      grimoireTokens,
+      voteHistory,
+      script,
+    });
+    const templateLines = templateDraft.split('\n');
+    const out: string[] = [];
+    customNotes
+      .filter((n) => n.afterIndex < 0)
+      .forEach((n) => out.push(n.text));
+    templateLines.forEach((line, idx) => {
+      out.push(line);
+      customNotes
+        .filter((n) => n.afterIndex === idx)
+        .forEach((n) => out.push(n.text));
+    });
+    customNotes
+      .filter((n) => n.afterIndex >= templateLines.length)
+      .forEach((n) => out.push(n.text));
+    return exportBattleReportPlainText(out.join('\n'), players, grimoireState, script);
+  };
+
+  const openSaveTownModal = async () => {
+    const defaultTitle = `${script?.name || '血染鐘樓'} (${new Date().toLocaleDateString('zh-TW')})`;
+    setTownReplayTitle(defaultTitle);
+    setTownBattleReportText(buildCurrentBattleReportPlainText());
+
+    let townMembersMap: Record<string, unknown> = {};
+    if (townId) {
+      try {
+        const snap = await get(nref(`townStorytellers/${townId}`));
+        townMembersMap = (snap.val() || {}) as Record<string, unknown>;
+      } catch (e) {
+        console.error('讀取小鎮成員失敗:', e);
+      }
+    }
+
+    const initialSeats: TownReplayPlayerSummary[] = [...seats]
+      .sort((a, b) => a - b)
+      .map((seatNum) => {
+        const p = players.find((pl) => pl.seat === seatNum);
+        const roleId = grimoireState?.[seatNum]?.roleId;
+        const alignment = roleId ? AllRoles[roleId]?.alignment : undefined;
+        const finalAlignment: 'good' | 'evil' = alignment === 'evil' ? 'evil' : 'good';
+        const uid = p?.uid;
+        return {
+          ...(uid ? { uid } : {}),
+          name: p?.name || `${seatNum}號玩家`,
+          seat: seatNum,
+          isTownMember: Boolean(uid && townMembersMap[uid]),
+          finalAlignment,
+          ...(roleId ? { roleId } : {}),
+        };
+      });
+    setSeatSummaries(initialSeats);
+    setIsSaveTownModalOpen(true);
+  };
   const [customNotes, setCustomNotes] = useState<BattleReportNote[]>([]);
   const [noteInput, setNoteInput] = useState('');
   const [reportMenu, setReportMenu] = useState<'none' | 'seat' | 'role'>('none');
@@ -1132,18 +1209,14 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
               );
             })()}
 
-            {/* 開始覆盤按鈕 (放置在遊戲紀錄分頁最後) */}
+            {/* 結束&復盤按鈕 (放置在遊戲紀錄分頁最後) */}
             <div className="p-4 bg-black/60 border-t border-white/10 shrink-0">
               {!isReplayActive ? (
                 <button
-                  onClick={() => {
-                    if (window.confirm('確定要開始全場復盤嗎？')) {
-                      startRoomReplay(roomId);
-                    }
-                  }}
+                  onClick={() => openSaveTownModal()}
                   className="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-base shadow-xl transition-all flex items-center justify-center tracking-wider"
                 >
-                  開始覆盤
+                  結束&amp;復盤
                 </button>
               ) : (
                 <button
@@ -1159,6 +1232,37 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
         )}
 
       </div>
+
+      <TownReplayEditorModal
+        isOpen={isSaveTownModalOpen}
+        onClose={() => setIsSaveTownModalOpen(false)}
+        mode="save_and_replay"
+        townId={townId}
+        storytellerUid={storytellerUid}
+        initialTitle={townReplayTitle}
+        initialWinner="good"
+        initialBattleReportText={townBattleReportText}
+        initialSeats={seatSummaries}
+        initialScript={script}
+        onSubmit={async (data) => {
+          if (townId && storytellerUid) {
+            await saveRoomReplayToTown({
+              roomId,
+              townId,
+              storytellerUid,
+              storytellerName: storytellerName || '說書人',
+              title: data.title,
+              winner: data.winner,
+              note: data.note,
+              battleReportText: data.battleReportText,
+              tags: data.tags,
+              playersSummaryOverride: data.playersSummary,
+              scriptOverride: data.scriptOverride,
+            });
+          }
+          startRoomReplay(roomId);
+        }}
+      />
 
     </div>
   );

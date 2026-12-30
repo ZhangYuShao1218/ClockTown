@@ -1,5 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react';
 import { getGameReplay, type GameReplay, type ReplayEvent } from '../../services/replayService';
 import { AllRoles } from '../../data/roles';
 import { RoleIcon } from '../common/RoleIcon';
@@ -19,46 +26,24 @@ export const ReplayViewer: React.FC = () => {
   const [replay, setReplay] = useState<GameReplay | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [playSpeed, setPlaySpeed] = useState(2000); // ms per step
-
-  const timerRef = useRef<any>(null);
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    getGameReplay(id).then((data) => {
-      setReplay(data);
-      setLoading(false);
-    }).catch((err) => {
-      console.error(err);
-      setLoading(false);
-    });
+    getGameReplay(id)
+      .then((data) => {
+        setReplay(data);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error(err);
+        setLoading(false);
+      });
   }, [id]);
-
-  // Auto-play timer
-  useEffect(() => {
-    if (isPlaying && replay && replay.timeline.length > 0) {
-      timerRef.current = setInterval(() => {
-        setCurrentStepIndex((prev) => {
-          if (prev >= replay.timeline.length - 1) {
-            setIsPlaying(false);
-            return prev;
-          }
-          return prev + 1;
-        });
-      }, playSpeed);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isPlaying, replay, playSpeed]);
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-black text-slate-400">
+      <div className="flex h-screen items-center justify-center bg-zinc-950 text-base text-zinc-300">
         載入遊戲復盤紀錄中...
       </div>
     );
@@ -66,16 +51,16 @@ export const ReplayViewer: React.FC = () => {
 
   if (!replay || replay.timeline.length === 0) {
     return (
-      <div className="flex flex-col h-screen items-center justify-center bg-black text-slate-300 space-y-4">
-        <div className="text-xl font-bold">此房間尚未有足夠的遊戲復盤事件紀錄</div>
-        <p className="text-sm text-slate-500">
-          當說書人開始分配角色、進行投票與推進日夜時，系統會自動生成詳細的復盤時間軸。
+      <div className="flex flex-col h-screen items-center justify-center bg-zinc-950 text-zinc-200 space-y-4 p-6 text-center">
+        <div className="text-2xl font-bold text-amber-200">此對局尚未有足夠的復盤事件紀錄</div>
+        <p className="text-base text-zinc-400">
+          當說書人分配角色、進行投票與推進日夜時，系統會自動生成詳細的復盤時間軸。
         </p>
         <button
-          onClick={() => navigate('/')}
-          className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-sm transition-colors"
+          onClick={() => navigate(replay?.townId ? `/town/${replay.townId}` : '/')}
+          className="px-6 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-base transition-colors"
         >
-          返回大廳
+          {replay?.townId ? '返回小鎮' : '返回大廳'}
         </button>
       </div>
     );
@@ -84,27 +69,36 @@ export const ReplayViewer: React.FC = () => {
   const currentEvent: ReplayEvent = replay.timeline[currentStepIndex] || replay.timeline[0];
   const snapshot = currentEvent.snapshot || { seatRoles: {}, seatStatus: {}, seatTokens: {} };
 
-  // Calculate seats layout
+  const summaryList = replay.playersSummary || [];
+  const maxSummarySeat = summaryList.reduce(
+    (max, p) => (typeof p.seat === 'number' && p.seat > max ? p.seat : max),
+    0,
+  );
+  const maxPlayerSeat = Object.values(replay.players || {}).reduce(
+    (max, p) => (typeof p?.seat === 'number' && p.seat > max ? p.seat : max),
+    0,
+  );
   const totalSeats = Math.max(
-    10,
-    ...Object.keys(snapshot.seatRoles || {}).map(Number),
-    ...Object.values(replay.players || {}).map(p => p.seat || 0)
+    1,
+    replay.seatCount || 0,
+    maxSummarySeat,
+    maxPlayerSeat,
   );
 
   const seats = Array.from({ length: totalSeats }, (_, i) => i + 1);
 
   const getSeatConfig = () => {
     const count = totalSeats;
-    if (count <= 6) return { size: 140, radius: 40 };
-    if (count <= 8) return { size: 130, radius: 41.5 };
-    if (count <= 10) return { size: 120, radius: 42.5 };
-    if (count <= 12) return { size: 110, radius: 43.5 };
-    if (count <= 14) return { size: 100, radius: 44.5 };
-    return { size: 90, radius: 45 };
+    if (count <= 6) return { size: 136, radius: 39 };
+    if (count <= 8) return { size: 126, radius: 40.5 };
+    if (count <= 10) return { size: 116, radius: 42 };
+    if (count <= 12) return { size: 106, radius: 43 };
+    if (count <= 14) return { size: 96, radius: 44 };
+    return { size: 86, radius: 45 };
   };
 
-  const getSeatStyle = (index: number) => {
-    const angleDeg = (index / totalSeats) * 360 - 90;
+  const getSeatStyle = (seatIndex: number) => {
+    const angleDeg = ((seatIndex - 1) / totalSeats) * 360 - 90;
     const angleRad = (angleDeg * Math.PI) / 180;
     const { size, radius } = getSeatConfig();
     const x = 50 + radius * Math.cos(angleRad);
@@ -114,85 +108,130 @@ export const ReplayViewer: React.FC = () => {
       top: `${y}%`,
       transform: 'translate(-50%, -50%)',
       width: `${size}px`,
-      height: `${size}px`
+      height: `${size}px`,
     };
   };
 
   const getPlayerInSeat = (seatIndex: number) => {
-    return Object.values(replay.players || {}).find(p => p.seat === seatIndex);
+    const fromSummary = summaryList.find((p) => p.seat === seatIndex);
+    if (fromSummary) return fromSummary;
+    return Object.values(replay.players || {}).find((p) => p.seat === seatIndex);
   };
 
   return (
-    <div className="min-h-screen bg-black text-slate-100 flex flex-col relative overflow-hidden font-sans">
-      {/* Background Graphic */}
-      <div 
-        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-40 mix-blend-luminosity pointer-events-none blur-[2px]"
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col relative overflow-hidden font-sans">
+      <div
+        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-35 pointer-events-none blur-[2px]"
         style={{ backgroundImage: "url('/BackgroundRoom.jpg')" }}
       />
-      <div className="absolute inset-0 z-0 bg-black/80 backdrop-blur-[2px]" />
+      <div className="absolute inset-0 z-0 bg-black/75 backdrop-blur-[2px]" />
 
       {/* Top Header */}
-      <header className="relative z-10 bg-slate-900/90 border-b border-slate-700/80 px-4 py-3 flex items-center justify-between gap-4 shadow-xl">
-        <div className="flex items-center gap-4">
+      <header className="relative z-10 bg-zinc-900/95 border-b border-amber-200/25 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+        <div className="flex flex-wrap items-center gap-4">
           <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-xs font-bold text-slate-200 transition-colors shadow"
+            onClick={() => navigate(replay.townId ? `/town/${replay.townId}` : '/')}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-amber-900/60 border-2 border-amber-300/60 rounded-lg text-sm font-bold text-amber-100 transition-colors shadow"
           >
-            <span>← 返回大廳</span>
+            <ArrowLeft className="w-4 h-4" />
+            <span>{replay.townId ? '返回小鎮' : '返回大廳'}</span>
           </button>
-          <div>
-            <h1 className="text-lg font-bold text-white tracking-widest font-serif flex items-center gap-2">
-              <span>🎮 鐘樓遊戲復盤 (Replay)</span>
-              <span className="text-xs px-2.5 py-0.5 bg-amber-900/80 text-amber-200 border border-amber-500/50 rounded-full font-bold">
-                房號 #{replay.roomId}
-              </span>
-              <span className="text-[10px] px-2 py-0.5 bg-indigo-900/80 text-indigo-200 border border-indigo-500/50 rounded-full font-bold">
-                👁️ 統一上帝視角
-              </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold text-amber-200 tracking-wider">
+              {replay.title || '鐘樓遊戲復盤'}
             </h1>
+            {replay.scriptName && (
+              <span className="text-sm px-3 py-0.5 bg-zinc-800 text-zinc-200 border border-white/20 rounded-full font-bold">
+                {replay.scriptName}
+              </span>
+            )}
+            <span className="text-sm px-3 py-0.5 bg-amber-950/80 text-amber-200 border border-amber-400/40 rounded-full font-bold">
+              {totalSeats} 人局
+            </span>
           </div>
         </div>
 
-        {/* Current Event Summary Badge */}
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <div className="text-xs text-amber-400 font-bold">
-              {formatGameTime(currentEvent.dayNumber ?? 0, currentEvent.timePhase || 'day')}
-            </div>
-            <div className="text-[11px] text-slate-400 font-mono">
-              進度：{currentStepIndex + 1} / {replay.timeline.length}
-            </div>
+        <div className="text-right">
+          <div className="text-sm text-amber-300 font-bold">
+            {formatGameTime(currentEvent.dayNumber ?? 0, currentEvent.timePhase || 'day')}
+          </div>
+          <div className="text-sm text-zinc-300 font-bold">
+            進度：{currentStepIndex + 1} / {replay.timeline.length}
           </div>
         </div>
       </header>
 
       {/* Main Body */}
       <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0 overflow-hidden">
-        
-        {/* Left/Center: Dynamic Circular Board Reconstruction (8 Cols) */}
-        <div className="lg:col-span-8 flex flex-col bg-slate-900/80 border border-slate-700 rounded-xl overflow-hidden shadow-2xl relative p-4">
-          
-          {/* Phase Badge */}
-          <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-black/70 border border-white/20 px-3 py-1.5 rounded-lg backdrop-blur-md">
-            <span className={`w-3 h-3 rounded-full ${currentEvent.timePhase === 'night' ? 'bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,1)]' : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,1)]'}`} />
-            <span className="text-sm font-bold tracking-wider text-white">
-              {formatGameTime(currentEvent.dayNumber ?? 0, currentEvent.timePhase || 'day')} ({currentEvent.timePhase === 'night' ? '黑夜階段' : '白天公聊'})
-            </span>
+        {/* Left/Center: Circular Board */}
+        <div className="lg:col-span-8 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl relative p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2 z-20">
+            <div className="flex items-center gap-2 bg-zinc-900/90 border border-white/20 px-3.5 py-1.5 rounded-lg">
+              <span
+                className={`w-3 h-3 rounded-full ${
+                  currentEvent.timePhase === 'night'
+                    ? 'bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,1)]'
+                    : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,1)]'
+                }`}
+              />
+              <span className="text-sm sm:text-base font-bold tracking-wider text-white">
+                {formatGameTime(currentEvent.dayNumber ?? 0, currentEvent.timePhase || 'day')}（
+                {currentEvent.timePhase === 'night' ? '黑夜階段' : '白天階段'}）
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 bg-zinc-900/85 border border-white/15 px-3 py-1.5 rounded-lg text-xs font-bold">
+              <span className="flex items-center gap-1.5 text-blue-300">
+                <span className="w-3 h-3 rounded-full border-2 border-blue-400 inline-block" />
+                行動者
+              </span>
+              <span className="flex items-center gap-1.5 text-red-300">
+                <span className="w-3 h-3 rounded-full border-2 border-red-500 inline-block" />
+                目標 / 焦點
+              </span>
+            </div>
           </div>
 
           {/* Board Arena */}
-          <div className="flex-1 flex items-center justify-center relative min-h-[450px]">
-            <div className="relative w-full h-full max-w-[75vh] max-h-[75vh] aspect-square flex items-center justify-center">
-              
-              {/* Seats in Snapshot */}
+          <div className="flex-1 flex items-center justify-center relative min-h-[440px]">
+            <div className="relative w-full h-full max-w-[70vh] max-h-[70vh] aspect-square flex items-center justify-center">
               {seats.map((seatIndex) => {
                 const style = getSeatStyle(seatIndex);
-                const roleId = snapshot.seatRoles?.[seatIndex];
-                const role = roleId ? Object.values(AllRoles).find(r => r.id === roleId) || { id: roleId, name: roleId, icon: `/icons/${roleId}.png`, type: 'townsfolk' } : null;
+                const player = getPlayerInSeat(seatIndex);
+                const roleId = snapshot.seatRoles?.[seatIndex] || player?.roleId;
+                const role = roleId
+                  ? Object.values(AllRoles).find((r) => r.id === roleId) || {
+                      id: roleId,
+                      name: roleId,
+                      icon: `/icons/${roleId}.png`,
+                      type: 'townsfolk',
+                    }
+                  : null;
                 const isDead = snapshot.seatStatus?.[seatIndex]?.isDead || false;
                 const hasGhostVote = snapshot.seatStatus?.[seatIndex]?.hasGhostVote || false;
-                const player = getPlayerInSeat(seatIndex);
                 const isEvil = role?.type === 'demon' || role?.type === 'minion';
+
+                const actorSeatNum = Number(currentEvent.actorSeat);
+                const isActor =
+                  currentEvent.actorSeat !== undefined &&
+                  currentEvent.actorSeat !== null &&
+                  currentEvent.actorSeat !== '' &&
+                  Number.isFinite(actorSeatNum) &&
+                  actorSeatNum === seatIndex;
+                const isTarget =
+                  !isActor &&
+                  ((currentEvent.targetSeats || []).map(Number).includes(seatIndex) ||
+                    (currentEvent.highlightedSeats || []).map(Number).includes(seatIndex));
+
+                const circleBorderClass = isActor
+                  ? 'border-blue-400 ring-4 ring-blue-400 shadow-[0_0_22px_rgba(96,165,250,0.9)] scale-105 bg-black'
+                  : isTarget
+                    ? 'border-red-500 ring-4 ring-red-500 shadow-[0_0_22px_rgba(239,68,68,0.9)] scale-105 bg-black'
+                    : role
+                      ? isEvil
+                        ? 'border-red-800 bg-black'
+                        : 'border-blue-800 bg-black'
+                      : 'border-zinc-600 bg-zinc-900/80';
 
                 return (
                   <div
@@ -200,13 +239,8 @@ export const ReplayViewer: React.FC = () => {
                     className="absolute z-10 transition-all duration-300"
                     style={style}
                   >
-                    {/* Role Circle */}
                     <div
-                      className={`relative w-full h-full rounded-full border-4 flex items-center justify-center shadow-lg transition-transform overflow-hidden ${
-                        role
-                          ? (isEvil ? 'border-red-900/90 bg-black' : 'border-blue-900/90 bg-black')
-                          : 'border-slate-700 bg-black/60'
-                      }`}
+                      className={`relative w-full h-full rounded-full border-4 flex items-center justify-center shadow-lg transition-all overflow-hidden ${circleBorderClass}`}
                     >
                       {role ? (
                         <div className="w-full h-full relative flex flex-col items-center justify-start bg-[radial-gradient(circle_at_center,_#f4e5c5_0%,_#dcb37b_100%)]">
@@ -215,8 +249,18 @@ export const ReplayViewer: React.FC = () => {
                           </div>
                           <div className="absolute inset-0 pointer-events-none">
                             <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible drop-shadow-md">
-                              <path id={`replay-curve-${seatIndex}`} d="M 15 78 A 43 43 0 0 0 85 78" fill="transparent" />
-                              <text fill="rgba(80,50,20,0.9)" fontSize="16" fontWeight="bold" textAnchor="middle" letterSpacing="3">
+                              <path
+                                id={`replay-curve-${seatIndex}`}
+                                d="M 15 78 A 43 43 0 0 0 85 78"
+                                fill="transparent"
+                              />
+                              <text
+                                fill="rgba(80,50,20,0.92)"
+                                fontSize="16"
+                                fontWeight="bold"
+                                textAnchor="middle"
+                                letterSpacing="3"
+                              >
                                 <textPath href={`#replay-curve-${seatIndex}`} startOffset="50%">
                                   {role.name}
                                 </textPath>
@@ -225,45 +269,56 @@ export const ReplayViewer: React.FC = () => {
                           </div>
                         </div>
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-500 font-bold text-2xl">
+                        <div className="w-full h-full flex items-center justify-center text-zinc-400 font-bold text-2xl">
                           {seatIndex}
                         </div>
                       )}
 
-                      {/* Death Curtain */}
                       {isDead && (
                         <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                          <img src="/assets/ui/DeathMark.png" className="absolute top-[-12%] w-[110%] h-auto object-contain opacity-95 drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)] z-10" alt="Dead" />
+                          <img
+                            src="/assets/ui/DeathMark.png"
+                            className="absolute top-[-12%] w-[110%] h-auto object-contain opacity-95 drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)] z-10"
+                            alt="Dead"
+                          />
                         </div>
                       )}
                     </div>
 
-                    {/* Ghost Vote Badge */}
                     {isDead && hasGhostVote && (
                       <div className="absolute -bottom-[5%] -right-[5%] w-[31%] h-[31%] flex items-center justify-center z-20 pointer-events-none">
-                        <img src="/assets/ui/DeathVote.png" className="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.8)]" alt="Ghost Vote" />
+                        <img
+                          src="/assets/ui/DeathVote.png"
+                          className="w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.8)]"
+                          alt="Ghost Vote"
+                        />
                       </div>
                     )}
 
-                    {/* Seat Label */}
-                    <div className="absolute -bottom-7 left-1/2 -translate-x-1/2 w-max text-center z-30 pointer-events-none">
-                      <div className="font-bold bg-black/85 px-2 py-0.5 rounded text-xs whitespace-nowrap border border-white/20 shadow text-white">
-                        <span className="text-amber-400 mr-1">{seatIndex}.</span>
+                    <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 w-max text-center z-30 pointer-events-none">
+                      <div
+                        className={`font-bold px-2.5 py-0.5 rounded text-sm whitespace-nowrap border shadow text-white ${
+                          isTarget
+                            ? 'bg-red-950/95 border-red-400'
+                            : isActor
+                              ? 'bg-blue-950/95 border-blue-400'
+                              : 'bg-zinc-900/95 border-white/25'
+                        }`}
+                      >
+                        <span className="text-amber-300 mr-1">{seatIndex}號</span>
                         <span>{player ? player.name : '空座'}</span>
                       </div>
                     </div>
                   </div>
                 );
               })}
-
             </div>
           </div>
 
           {/* Bottom Timeline Controls */}
-          <div className="bg-black/60 border border-slate-700/80 rounded-xl p-3 space-y-2 mt-auto shrink-0">
-            {/* Scrubber Slider */}
+          <div className="bg-zinc-900/90 border border-white/15 rounded-xl p-4 space-y-3 mt-auto shrink-0">
             <div className="flex items-center gap-3">
-              <span className="text-xs font-bold text-slate-400">1</span>
+              <span className="text-sm font-bold text-zinc-300">1</span>
               <input
                 type="range"
                 min={0}
@@ -271,96 +326,71 @@ export const ReplayViewer: React.FC = () => {
                 value={currentStepIndex}
                 onChange={(e) => {
                   setCurrentStepIndex(Number(e.target.value));
-                  setIsPlaying(false);
                 }}
-                className="flex-1 cursor-pointer accent-indigo-500"
+                className="flex-1 cursor-pointer accent-amber-500"
               />
-              <span className="text-xs font-bold text-slate-400">{replay.timeline.length}</span>
+              <span className="text-sm font-bold text-zinc-300">{replay.timeline.length}</span>
             </div>
 
-            {/* Playback Buttons */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => { setCurrentStepIndex(0); setIsPlaying(false); }}
-                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs font-bold transition-colors"
-                  title="回到起點"
-                >
-                  ⏮️
-                </button>
-                <button
-                  onClick={() => { setCurrentStepIndex(p => Math.max(0, p - 1)); setIsPlaying(false); }}
-                  disabled={currentStepIndex <= 0}
-                  className="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 rounded text-xs font-bold transition-colors"
-                >
-                  ◀ 上一步
-                </button>
-                <button
-                  onClick={() => setIsPlaying(!isPlaying)}
-                  className={`px-4 py-1 rounded text-xs font-bold transition-colors shadow ${
-                    isPlaying ? 'bg-amber-600 text-white' : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                  }`}
-                >
-                  {isPlaying ? '⏸️ 暫停' : '▶️ 播放'}
-                </button>
-                <button
-                  onClick={() => { setCurrentStepIndex(p => Math.min(replay.timeline.length - 1, p + 1)); setIsPlaying(false); }}
-                  disabled={currentStepIndex >= replay.timeline.length - 1}
-                  className="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 rounded text-xs font-bold transition-colors"
-                >
-                  下一步 ▶
-                </button>
-                <button
-                  onClick={() => { setCurrentStepIndex(replay.timeline.length - 1); setIsPlaying(false); }}
-                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs font-bold transition-colors"
-                  title="跳至結尾"
-                >
-                  ⏭️
-                </button>
-              </div>
-
-              {/* Speed Selector */}
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-slate-400">播放速度：</span>
-                <select
-                  value={playSpeed}
-                  onChange={(e) => setPlaySpeed(Number(e.target.value))}
-                  className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white text-xs focus:outline-none"
-                >
-                  <option value={3000}>0.5x (慢速)</option>
-                  <option value={2000}>1.0x (正常)</option>
-                  <option value={1000}>2.0x (快速)</option>
-                </select>
-              </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                onClick={() => setCurrentStepIndex(0)}
+                className="flex items-center gap-1 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 border border-white/15 rounded-lg text-sm font-bold transition-colors"
+                title="回到起點"
+              >
+                <SkipBack className="w-4 h-4" />
+                <span>起點</span>
+              </button>
+              <button
+                onClick={() => setCurrentStepIndex((p) => Math.max(0, p - 1))}
+                disabled={currentStepIndex <= 0}
+                className="flex items-center gap-1 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-white/15 disabled:opacity-35 rounded-lg text-sm font-bold transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>上一步</span>
+              </button>
+              <button
+                onClick={() => setCurrentStepIndex((p) => Math.min(replay.timeline.length - 1, p + 1))}
+                disabled={currentStepIndex >= replay.timeline.length - 1}
+                className="flex items-center gap-1 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 border border-white/15 disabled:opacity-35 rounded-lg text-sm font-bold transition-colors"
+              >
+                <span>下一步</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setCurrentStepIndex(replay.timeline.length - 1)}
+                className="flex items-center gap-1 px-3.5 py-2 bg-zinc-800 hover:bg-zinc-700 border border-white/15 rounded-lg text-sm font-bold transition-colors"
+                title="跳至結尾"
+              >
+                <span>結尾</span>
+                <SkipForward className="w-4 h-4" />
+              </button>
             </div>
           </div>
-
         </div>
 
-        {/* Right: Chronological Event Log Stream (4 Cols) */}
-        <div className="lg:col-span-4 flex flex-col bg-slate-900/90 border border-slate-700 rounded-xl overflow-hidden shadow-2xl">
-          {/* Current Event Spotlight */}
-          <div className="p-4 bg-indigo-950/40 border-b border-indigo-900/60 shrink-0 space-y-2">
+        {/* Right: Chronological Event Log Stream */}
+        <div className="lg:col-span-4 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl">
+          <div className="p-5 bg-zinc-900/80 border-b border-white/15 shrink-0 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-600 text-white uppercase tracking-wider">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-600/80 text-white uppercase tracking-wider">
                 {currentEvent.type}
               </span>
-              <span className="text-xs text-slate-400 font-mono">
-                {new Date(currentEvent.timestamp).toLocaleTimeString()}
+              <span className="text-xs text-zinc-400">
+                {new Date(currentEvent.timestamp).toLocaleTimeString('zh-TW')}
               </span>
             </div>
-            <h3 className="text-base font-bold text-white tracking-wide">
+            <h3 className="text-lg font-bold text-amber-200 tracking-wide">
               {currentEvent.title}
             </h3>
-            <p className="text-xs text-indigo-200/90 leading-relaxed bg-black/40 p-2.5 rounded-lg border border-indigo-500/20">
+            <p className="text-sm text-zinc-200 leading-relaxed bg-black/45 p-3 rounded-lg border border-white/15">
               {currentEvent.description}
             </p>
           </div>
 
-          {/* Timeline Event List */}
-          <div className="flex-1 overflow-y-auto p-3 custom-scrollbar space-y-2">
-            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 px-1">
-              完整事件時間軸 (Timeline)
+          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar space-y-2.5">
+            <h4 className="text-sm font-bold text-amber-200/90 tracking-wider mb-2 px-1">
+              完整事件時間軸
             </h4>
 
             {replay.timeline.map((ev, idx) => {
@@ -368,25 +398,22 @@ export const ReplayViewer: React.FC = () => {
               return (
                 <div
                   key={`event-${idx}`}
-                  onClick={() => {
-                    setCurrentStepIndex(idx);
-                    setIsPlaying(false);
-                  }}
-                  className={`p-2.5 rounded-lg border transition-all cursor-pointer text-left ${
+                  onClick={() => setCurrentStepIndex(idx)}
+                  className={`p-3 rounded-xl border transition-all cursor-pointer text-left ${
                     isCurrent
-                      ? 'bg-indigo-900/60 border-indigo-400 shadow-md translate-x-1'
-                      : 'bg-slate-800/60 border-slate-700/60 hover:bg-slate-800 hover:border-slate-500'
+                      ? 'bg-amber-950/60 border-amber-400/70 shadow-md translate-x-1'
+                      : 'bg-zinc-900/70 border-white/15 hover:bg-zinc-900 hover:border-white/30'
                   }`}
                 >
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className={`font-bold ${isCurrent ? 'text-indigo-200' : 'text-slate-300'}`}>
+                  <div className="flex items-center justify-between text-sm mb-1">
+                    <span className={`font-bold ${isCurrent ? 'text-amber-200' : 'text-zinc-100'}`}>
                       #{idx + 1} {ev.title}
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-xs text-zinc-400">
                       {formatGameTime(ev.dayNumber ?? 0, ev.timePhase || 'day')}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 line-clamp-2">
+                  <p className="text-sm text-zinc-300 line-clamp-2 leading-relaxed">
                     {ev.description}
                   </p>
                 </div>
@@ -394,7 +421,6 @@ export const ReplayViewer: React.FC = () => {
             })}
           </div>
         </div>
-
       </div>
     </div>
   );

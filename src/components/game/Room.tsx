@@ -13,6 +13,14 @@ import { TravelerFabledModal } from "./TravelerFabledModal";
 import { NightOrderModal } from "./NightOrderModal";
 import { VoteHistoryModal } from "./VoteHistoryModal";
 import { DiscordChannelModal } from "./DiscordChannelModal";
+import { TownDetailModal } from "../town/TownDetail";
+import { UserInfoModal } from "../common/UserInfoModal";
+import {
+  subscribeMyTownMembership,
+  subscribeTown,
+  type StorytellerTownMembership,
+  type Town,
+} from "../../services/townService";
 import { ScriptSelectionModal } from "./ScriptSelectionModal";
 import { Chat } from "./Chat";
 import { RoomMiniGameOverlay } from "./RoomMiniGameOverlay";
@@ -45,6 +53,7 @@ export const Room = () => {
   });
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isGoogleUser = Boolean(user && !user.isAnonymous);
   const { gameState, loading, error } = useGameState(id, user?.uid);
 
   const [activeTab, setActiveTab] = useState<'stage' | 'truth'>('stage');
@@ -66,6 +75,12 @@ export const Room = () => {
   const [isNightOrderOpen, setNightOrderOpen] = useState(false);
   const [isVoteHistoryOpen, setVoteHistoryOpen] = useState(false);
   const [isDiscordModalOpen, setDiscordModalOpen] = useState(false);
+  const [isTownModalOpen, setIsTownModalOpen] = useState(false);
+  const [openedTownId, setOpenedTownId] = useState<string | null>(null);
+  const [isUserInfoOpen, setIsUserInfoOpen] = useState(false);
+  const [myTownMembership, setMyTownMembership] = useState<StorytellerTownMembership | null>(null);
+  const [hostTownMembership, setHostTownMembership] = useState<StorytellerTownMembership | null>(null);
+  const [hostTown, setHostTown] = useState<Town | null>(null);
   const [totalUnreadCount, setTotalUnreadCount] = useState(0);
   const [isClearDataAlertOpen, setClearDataAlertOpen] = useState(false);
   const [hostDrawerTab, setHostDrawerTab] = useState<'chat' | 'controls'>('chat');
@@ -74,6 +89,35 @@ export const Room = () => {
 
   const myPlayerRaw = user && gameState?.players ? gameState.players[user.uid] : null;
   const isHostRaw = gameState?.public?.hostId === user?.uid;
+
+  useEffect(() => {
+    const unsub = subscribeMyTownMembership(
+      isGoogleUser ? user?.uid : undefined,
+      setMyTownMembership,
+    );
+    return () => unsub();
+  }, [user?.uid, isGoogleUser]);
+
+  useEffect(() => {
+    const hostUid = gameState?.public?.hostId as string | undefined;
+    const unsub = subscribeMyTownMembership(hostUid, setHostTownMembership);
+    return () => unsub();
+  }, [gameState?.public?.hostId]);
+
+  const hostStorytellerTown =
+    hostTownMembership &&
+    (hostTownMembership.role === "mayor" || hostTownMembership.role === "storyteller")
+      ? hostTownMembership
+      : null;
+
+  useEffect(() => {
+    if (!hostStorytellerTown?.townId) {
+      setHostTown(null);
+      return;
+    }
+    const unsub = subscribeTown(hostStorytellerTown.townId, setHostTown);
+    return () => unsub();
+  }, [hostStorytellerTown?.townId]);
   useRoomIndexSync(id, gameState, isHostRaw);
   const previousRoleRef = useRef<string | undefined | null>(undefined);
   const isInitialLoad = useRef(true);
@@ -383,7 +427,7 @@ export const Room = () => {
       })()}
 
       {/* Top Left Nav（窄屏擠到選單鈕右邊） */}
-      <div className="absolute top-2.5 left-[68px] lg:top-4 lg:left-[36px] z-50 flex items-center space-x-2 pointer-events-auto">
+      <div className="absolute top-2.5 left-[68px] lg:top-4 lg:left-[36px] z-50 flex items-stretch gap-2 pointer-events-auto">
         <div className="flex space-x-1 bg-black/60 p-1 rounded-lg border border-white/20 backdrop-blur-md">
           <button 
             onClick={() => setActiveTab('stage')} 
@@ -406,22 +450,51 @@ export const Room = () => {
             setSoundMuted(next);
             setSoundMutedState(next);
           }}
-          className="px-2.5 py-2 bg-black/60 hover:bg-black/80 border border-white/20 rounded-lg text-amber-200/85 hover:text-amber-100 text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center"
+          className="self-stretch px-3 lg:px-3.5 bg-black/60 hover:bg-black/80 border border-white/20 rounded-lg text-amber-200/85 hover:text-amber-100 text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center"
           title={soundMuted ? '已靜音（點擊開啟晝夜音效）' : '晝夜音效已開啟（點擊靜音）'}
         >
-          {soundMuted ? <BellSoundOffIcon className="w-5 h-5" /> : <BellSoundOnIcon className="w-5 h-5" />}
+          {soundMuted ? <BellSoundOffIcon className="w-6 h-6" /> : <BellSoundOnIcon className="w-6 h-6" />}
         </button>
         {SHOW_DISCORD_CHANNEL_BUTTON && (
           <button
             onClick={() => setDiscordModalOpen((prev) => !prev)}
-            className={`px-2.5 py-2 border rounded-lg text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center ${
+            className={`self-stretch px-3 lg:px-3.5 border rounded-lg text-sm backdrop-blur-md transition-colors shadow-md flex items-center justify-center ${
               isDiscordModalOpen
                 ? "bg-indigo-600/80 hover:bg-indigo-600 border-indigo-400/70 text-white"
                 : "bg-black/60 hover:bg-black/80 border-white/20 text-indigo-300 hover:text-indigo-200"
             }`}
             title="開啟／關閉 Discord 語音頻道視窗"
           >
-            <Headphones className="w-5 h-5" />
+            <Headphones className="w-6 h-6" />
+          </button>
+        )}
+        {hostStorytellerTown && (
+          <button
+            onClick={() => {
+              setOpenedTownId(hostStorytellerTown.townId);
+              setIsTownModalOpen(true);
+            }}
+            className="self-stretch px-3 lg:px-4 bg-black/60 hover:bg-amber-950/75 border border-amber-400/45 rounded-lg text-amber-200 hover:text-amber-100 text-sm lg:text-base font-bold backdrop-blur-md transition-colors shadow-md flex items-center gap-1.5"
+            title={`前往「${hostStorytellerTown.townName}」`}
+          >
+            {hostTown?.icon ? (
+              hostTown.icon.startsWith("data:") || hostTown.icon.startsWith("http") ? (
+                <img
+                  src={hostTown.icon}
+                  alt={hostStorytellerTown.townName}
+                  className="w-5 h-5 lg:w-6 lg:h-6 rounded object-cover shrink-0"
+                />
+              ) : (
+                <span className="text-base lg:text-lg leading-none shrink-0">{hostTown.icon}</span>
+              )
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 lg:w-6 lg:h-6 shrink-0">
+                <path d="M3 21h18" />
+                <path d="M5 21V9l4-3 4 3v12" />
+                <path d="M13 21V11l3-2 3 2v10" />
+              </svg>
+            )}
+            <span className="hidden sm:inline">{hostStorytellerTown.townName}</span>
           </button>
         )}
       </div>
@@ -597,22 +670,49 @@ export const Room = () => {
         </div>
 
         <div className="flex justify-between items-center p-4 border-b border-white/10 bg-black/40">
-          <h2 className="text-lg font-bold text-white tracking-widest">
-            {isHost && activeTab === 'truth' ? '說書人面版' : (
-              <>
-                <span className="text-amber-400">{myPlayer?.name || localStorage.getItem('botc_player_name') || user?.displayName || '未知玩家'}</span>
-                <span className="text-white"> - 玩家面板</span>
-              </>
-            )}
-          </h2>
-          {isHost && activeTab === 'truth' && activeScriptId && !isViewingList && (
+          {isHost && activeTab === 'truth' ? (
+            <>
+              <h2 className="text-lg font-bold text-white tracking-widest">
+                說書人面版
+              </h2>
+              {activeScriptId && !isViewingList && (
+                <button
+                  onClick={() => setIsViewingList(true)}
+                  disabled={!!gameState?.public?.rolesDistributed}
+                  className="bg-slate-800 hover:bg-slate-700 border border-slate-500 text-white px-3 py-1.5 rounded-lg shadow-md transition-colors text-sm font-bold flex items-center disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+                  劇本列表
+                </button>
+              )}
+            </>
+          ) : (
             <button
-              onClick={() => setIsViewingList(true)}
-              disabled={!!gameState?.public?.rolesDistributed}
-              className="bg-slate-800 hover:bg-slate-700 border border-slate-500 text-white px-3 py-1.5 rounded-lg shadow-md transition-colors text-sm font-bold flex items-center disabled:opacity-40 disabled:cursor-not-allowed"
+              type="button"
+              onClick={() => setIsUserInfoOpen(true)}
+              title="點擊查看玩家資訊與戰績"
+              className="group flex w-full items-center gap-2.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-left transition-all duration-200 hover:border-amber-300/60 hover:bg-amber-950/40 shadow-sm cursor-pointer"
             >
-              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-              劇本列表
+              <span className="h-9 w-9 shrink-0 rounded-full border-2 border-amber-300/60 bg-zinc-800 overflow-hidden flex items-center justify-center shadow">
+                {(isGoogleUser ? user?.photoURL : null) || myPlayerRaw?.avatarUrl || localStorage.getItem('botc_player_avatar') ? (
+                  <img
+                    src={(isGoogleUser ? user?.photoURL : null) || myPlayerRaw?.avatarUrl || localStorage.getItem('botc_player_avatar') || ''}
+                    alt="玩家頭像"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5 text-amber-200">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8v1H4v-1z" />
+                  </svg>
+                )}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-base font-bold tracking-wider">
+                <span className="text-amber-400 group-hover:text-amber-300 transition-colors">
+                  {myPlayer?.name || localStorage.getItem('botc_player_name') || user?.displayName || '未知玩家'}
+                </span>
+                <span className="text-white/90 group-hover:text-white transition-colors"> - 玩家面板</span>
+              </span>
             </button>
           )}
         </div>
@@ -739,6 +839,10 @@ export const Room = () => {
                     script={currentScript}
                     isReplayActive={isReplayActive}
                     replayMode={replayMode}
+                    townId={gameState?.public?.townId}
+                    townName={gameState?.public?.townName}
+                    storytellerUid={user && !user.isAnonymous ? user.uid : undefined}
+                    storytellerName={myPlayerRaw?.name || hostPlayer?.name || '說書人'}
                   />
                 </div>
               )}
@@ -749,6 +853,31 @@ export const Room = () => {
 
 
       <ScriptInfoModal isOpen={isScriptModalOpen} onClose={() => setScriptModalOpen(false)} script={currentScript} />
+
+      {isTownModalOpen && (openedTownId || hostStorytellerTown?.townId) && (
+        <TownDetailModal
+          townId={(openedTownId || hostStorytellerTown?.townId)!}
+          onClose={() => {
+            setIsTownModalOpen(false);
+            setOpenedTownId(null);
+          }}
+          backLabel="← 返回房間"
+        />
+      )}
+
+      <UserInfoModal
+        isOpen={isUserInfoOpen}
+        onClose={() => setIsUserInfoOpen(false)}
+        user={user}
+        isGoogleUser={isGoogleUser}
+        playerName={myPlayer?.name || localStorage.getItem('botc_player_name') || user?.displayName || ''}
+        playerAvatar={myPlayerRaw?.avatarUrl || localStorage.getItem('botc_player_avatar') || null}
+        townMembership={myTownMembership}
+        onOpenTown={(targetTownId) => {
+          setOpenedTownId(targetTownId);
+          setIsTownModalOpen(true);
+        }}
+      />
       
       {isRoleInfoOpen && currentScript && (
         <RoleInfoModal 
@@ -771,6 +900,8 @@ export const Room = () => {
         isOpen={isVoteHistoryOpen}
         onClose={() => setVoteHistoryOpen(false)}
         getPlayerInSeat={getPlayerInSeat}
+        userUid={user?.uid}
+        isHost={isHost}
       />
 
       <DiscordChannelModal
