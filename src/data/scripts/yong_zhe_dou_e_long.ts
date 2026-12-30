@@ -15,6 +15,13 @@ export const YongZheDouELong: Script = {
       icon: '/character/character_31_newhero_fabled.png',
     },
   ],
+  jinxes: [
+    { role1: '23_newhero', role2: '1_newhero', reason: '鎮民中了巫毒師的毒，可能會無法收到聖女在場。' },
+    { role1: '23_newhero', role2: '7_newhero', reason: '鎮民中了巫毒師的毒，可能會被預言師視為邪惡。' },
+    { role1: '23_newhero', role2: '25_newhero', reason: '鎮民中了巫毒師的毒，可能會被畫像師視為邪惡。' },
+    { role1: '16_newhero', role2: '13_newhero', reason: '如果稻草人選擇到了惡魔之子，由於雙方都有認知覆蓋，所以雙方都不會知情。' },
+    { role1: '21_newhero', role2: '13_newhero', reason: '若魅魔首夜選中惡魔之子，說書人會告知重新選擇。' },
+  ],
   roles: [
     // 鎮民 14
     AllRoles['_newhero'],
