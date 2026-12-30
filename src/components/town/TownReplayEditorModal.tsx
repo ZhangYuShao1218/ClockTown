@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { get } from "firebase/database";
 import { nref } from "../../services/firebase";
@@ -86,22 +86,25 @@ export const TownReplayEditorModal = ({
   const [isScriptSelectOpen, setIsScriptSelectOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setTitle(initialTitle);
-    setWinner(initialWinner || "none");
-    setNote(initialNote);
-    setBattleReportText(initialBattleReportText);
-    setSelectedTags(initialTags);
-    setSeatSummaries(initialSeats);
-    setSelectedScript(initialScript);
-    setIsAddingTownTag(false);
-    setCustomTagInput("");
-    setIsEditingBattleReport(false);
-    setSelectingMemberSeatIdx(null);
-    setIsScriptSelectOpen(false);
-    setErrorMsg(null);
+    if (isOpen && !wasOpenRef.current) {
+      setTitle(initialTitle);
+      setWinner(initialWinner || "none");
+      setNote(initialNote);
+      setBattleReportText(initialBattleReportText);
+      setSelectedTags(initialTags);
+      setSeatSummaries(initialSeats);
+      setSelectedScript(initialScript);
+      setIsAddingTownTag(false);
+      setCustomTagInput("");
+      setIsEditingBattleReport(false);
+      setSelectingMemberSeatIdx(null);
+      setIsScriptSelectOpen(false);
+      setErrorMsg(null);
+    }
+    wasOpenRef.current = isOpen;
   }, [
     isOpen,
     initialTitle,
