@@ -51,10 +51,10 @@ export const TownsDirectory = () => {
       className="relative min-h-screen flex flex-col text-zinc-100 p-4 sm:p-8 cursor-pointer"
     >
       <div
-        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat blur-[1pt]"
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/BackgroundRoom.jpg')" }}
       />
-      <div className="fixed inset-0 z-0 bg-black/65 backdrop-blur-sm" />
+      <div className="fixed inset-0 z-0 bg-black/70" />
 
       <div className="relative z-10 mx-auto w-full max-w-4xl flex-1 space-y-6">
         <div

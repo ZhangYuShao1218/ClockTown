@@ -121,10 +121,10 @@ export const ReplayViewer: React.FC = () => {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col relative overflow-hidden font-sans">
       <div
-        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-35 pointer-events-none blur-[2px]"
+        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-35 pointer-events-none"
         style={{ backgroundImage: "url('/BackgroundRoom.jpg')" }}
       />
-      <div className="absolute inset-0 z-0 bg-black/75 backdrop-blur-[2px]" />
+      <div className="absolute inset-0 z-0 bg-black/80" />
 
       {/* Top Header */}
       <header className="relative z-10 bg-zinc-900/95 border-b border-amber-200/25 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xl">

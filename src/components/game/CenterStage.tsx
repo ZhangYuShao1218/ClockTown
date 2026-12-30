@@ -240,10 +240,11 @@ export const CenterStage = ({
   useEffect(() => {
     if (votingState?.phase !== 'voting' || !votingState?.startTime) return;
     setVoteTick(Date.now() + serverOffsetRef.current);
-    let raf = 0;
-    const tick = () => { setVoteTick(Date.now() + serverOffsetRef.current); raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // 10fps 更新已足夠驅動座位光暈切換，避免 60fps 全盤面重繪造成低階裝置卡頓
+    const timer = setInterval(() => {
+      setVoteTick(Date.now() + serverOffsetRef.current);
+    }, 100);
+    return () => clearInterval(timer);
   }, [votingState?.phase, votingState?.startTime]);
 
   const getSeatVoteGlow = (seatIndex: number): 'active' | 'locked' | 'nominee' | null => {

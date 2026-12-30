@@ -172,11 +172,11 @@ export const Lobby = () => {
     <div className="relative min-h-screen flex items-center justify-center p-4 text-foreground">
       {/* 黑暗奇幻克蘇魯背景圖 */}
       <div 
-        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat blur-[1pt]"
+        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/BackgroundRoom.jpg')" }}
       />
       {/* 背景遮罩讓 UI 更好閱讀 */}
-      <div className="absolute inset-0 z-0 bg-black/30 backdrop-blur-[2px]" />
+      <div className="absolute inset-0 z-0 bg-black/45" />
 
       {/* 右上角：管理後台（僅開發者）+ 小鎮一覽圓形按鈕 + Google 官方規範登入按鈕 */}
       <div className="fixed top-4 right-4 z-20 flex items-center gap-7">

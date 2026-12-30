@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { onValue, get } from 'firebase/database';
 import { nref } from '../../services/firebase';
 import {
@@ -137,16 +137,21 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
   const [townBattleReportText, setTownBattleReportText] = useState('');
   const [seatSummaries, setSeatSummaries] = useState<TownReplayPlayerSummary[]>([]);
 
+  const templateDraft = useMemo(
+    () =>
+      generateBattleReportDraft({
+        events: timeline,
+        players,
+        grimoireState,
+        grimoireTokens,
+        voteHistory,
+        script,
+      }),
+    [timeline, players, grimoireState, grimoireTokens, voteHistory, script],
+  );
+  const templateLines = useMemo(() => templateDraft.split('\n'), [templateDraft]);
+
   const buildCurrentBattleReportPlainText = () => {
-    const templateDraft = generateBattleReportDraft({
-      events: timeline,
-      players,
-      grimoireState,
-      grimoireTokens,
-      voteHistory,
-      script,
-    });
-    const templateLines = templateDraft.split('\n');
     const out: string[] = [];
     customNotes
       .filter((n) => n.afterIndex < 0)
@@ -858,15 +863,6 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
 
             {/* 戰報區域（根據遊戲紀錄自動產生不可編輯模板 + 可自由插入/調整位置的自訂文字） */}
             {(() => {
-              const templateDraft = generateBattleReportDraft({
-                events: timeline,
-                players,
-                grimoireState,
-                grimoireTokens,
-                voteHistory,
-                script,
-              });
-              const templateLines = templateDraft.split('\n');
               const maxIndex = Math.max(-1, templateLines.length - 1);
 
               const persistNotes = (next: BattleReportNote[]) => {
