@@ -3,6 +3,14 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { createRoom, joinRoom } from "../../services/roomService";
 import { subscribePublicRooms, type PublicRoom } from "../../services/roomIndexService";
 import { useAuth } from "../../hooks/useAuth";
+import { loginWithGoogle, logoutToAnonymous, syncGoogleUserProfile } from "../../services/firebase";
+import {
+  subscribeMyTownMembership,
+  syncStorytellerDisplayName,
+  type StorytellerTownMembership,
+} from "../../services/townService";
+import { UserInfoModal } from "../common/UserInfoModal";
+import { GoogleSignInButton } from "../common/GoogleSignInButton";
 import { generateMockRoom } from "../../lib/testUtils";
 import { LobbyGuideModal, type GuideTab } from "./LobbyGuideModal";
 import { scriptLogoSrc } from "../../lib/scriptAssets";
@@ -19,7 +27,10 @@ export const Lobby = () => {
   });
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, loading } = useAuth();
+  const { user, loading, isGoogleUser, isAdmin } = useAuth();
+  const [townMembership, setTownMembership] = useState<StorytellerTownMembership | null>(null);
+  const [isLoggingInGoogle, setIsLoggingInGoogle] = useState(false);
+  const [isUserInfoOpen, setIsUserInfoOpen] = useState(false);
   
   const [playerName, setPlayerName] = useState(() => {
     return localStorage.getItem("botc_player_name") || "";
@@ -56,16 +67,36 @@ export const Lobby = () => {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const unsub = subscribeMyTownMembership(
+      isGoogleUser ? user?.uid : undefined,
+      setTownMembership,
+    );
+    return () => unsub();
+  }, [user?.uid, isGoogleUser]);
+
   const saveName = () => {
     if (!playerName.trim()) {
       setError("請輸入你的玩家名稱");
       return;
     }
-    localStorage.setItem("botc_player_name", playerName.trim());
+    const trimmed = playerName.trim();
+    localStorage.setItem("botc_player_name", trimmed);
     if (playerAvatar) {
       localStorage.setItem("botc_player_avatar", playerAvatar);
     } else {
       localStorage.removeItem("botc_player_avatar");
+    }
+    if (isGoogleUser && user) {
+      syncGoogleUserProfile(user, trimmed).catch(console.error);
+      if (townMembership) {
+        syncStorytellerDisplayName(
+          townMembership.townId,
+          user.uid,
+          trimmed,
+          townMembership.role === "mayor",
+        ).catch(console.error);
+      }
     }
     setIsEditingName(false);
     setError("");
@@ -82,11 +113,30 @@ export const Lobby = () => {
     try {
       setIsProcessing(true);
       setError("");
-      const newRoomId = await createRoom(user.uid, playerName, playerAvatar);
+      const canBindTown =
+        isGoogleUser &&
+        townMembership &&
+        (townMembership.role === "mayor" || townMembership.role === "storyteller");
+      const townInfo = canBindTown
+        ? { townId: townMembership.townId, townName: townMembership.townName }
+        : null;
+      const newRoomId = await createRoom(user.uid, playerName, playerAvatar, townInfo);
       navigate(`/room/${newRoomId}`);
     } catch (err: any) {
       setError(err.message || "建立房間失敗");
       setIsProcessing(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    try {
+      setIsLoggingInGoogle(true);
+      setError("");
+      await loginWithGoogle();
+    } catch (err: any) {
+      setError(err.message || "Google 登入失敗");
+    } finally {
+      setIsLoggingInGoogle(false);
     }
   };
 
@@ -128,7 +178,102 @@ export const Lobby = () => {
       {/* 背景遮罩讓 UI 更好閱讀 */}
       <div className="absolute inset-0 z-0 bg-black/30 backdrop-blur-[2px]" />
 
-      <div className="relative z-10 w-full max-w-xl space-y-8 rounded-xl border border-white/10 bg-black/60 backdrop-blur-md p-8 shadow-2xl">
+      {/* 右上角：管理後台（僅開發者）+ 小鎮一覽圓形按鈕 + Google 官方規範登入按鈕 */}
+      <div className="fixed top-4 right-4 z-20 flex items-center gap-7">
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => navigate('/admin')}
+            title="管理後台"
+            aria-label="管理後台"
+            className="group relative flex items-center justify-center"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-rose-400/80 bg-zinc-900/95 text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.3)] backdrop-blur-md transition-all duration-200 group-hover:scale-105 group-hover:border-rose-300 group-hover:bg-rose-950/90 group-hover:text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </span>
+            <span className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-rose-400/50 bg-zinc-900/95 px-2.5 py-0.5 text-xs font-bold tracking-wider text-rose-100 shadow-md">
+              管理後台
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => navigate('/towns')}
+          title="小鎮一覽"
+          aria-label="小鎮一覽"
+          className="group relative flex items-center justify-center"
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-amber-400/80 bg-zinc-900/95 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.35)] backdrop-blur-md transition-all duration-200 group-hover:scale-105 group-hover:border-amber-300 group-hover:bg-amber-900/90 group-hover:text-white">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+              <path d="M3 21h18" />
+              <path d="M5 21V9l4-3 4 3v12" />
+              <path d="M13 21V11l3-2 3 2v10" />
+              <path d="M8 13h2" />
+              <path d="M8 17h2" />
+              <path d="M16 15h1" />
+            </svg>
+          </span>
+          <span className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-400/50 bg-zinc-900/95 px-2.5 py-0.5 text-xs font-bold tracking-wider text-amber-100 shadow-md">
+            小鎮一覽
+          </span>
+        </button>
+
+        {isGoogleUser && user ? (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setIsUserInfoOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setIsUserInfoOpen(true);
+              }
+            }}
+            className="flex h-12 cursor-pointer items-center gap-3 rounded-full border-2 border-white/55 bg-[#131314]/95 py-1 pl-0 pr-3 text-xs text-[#E3E3E3] shadow-xl backdrop-blur-md transition-colors hover:border-white/80 hover:bg-[#1c1c1e]"
+          >
+            {user.photoURL || playerAvatar ? (
+              <img
+                src={user.photoURL || playerAvatar || ""}
+                alt={playerName || user.displayName || "頭像"}
+                className="-ml-1.5 h-13 w-13 shrink-0 rounded-full border-2 border-white/70 object-cover shadow-lg"
+              />
+            ) : (
+              <span className="-ml-1.5 flex h-13 w-13 shrink-0 items-center justify-center rounded-full border-2 border-white/70 bg-zinc-800 text-base font-bold text-white shadow-lg">
+                {(playerName || user.displayName || user.email || "G").charAt(0).toUpperCase()}
+              </span>
+            )}
+            <div className="flex flex-col leading-tight min-w-0">
+              <span className="max-w-[120px] truncate text-sm font-bold text-white">
+                {playerName || user.displayName || user.email?.split("@")[0]}
+              </span>
+              <span className="max-w-[150px] truncate text-[11px] text-white/65">
+                {user.email}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                logoutToAnonymous();
+              }}
+              className="ml-1 rounded-full border border-red-400/45 bg-red-950/60 px-2.5 py-1 text-xs font-medium text-red-200 hover:bg-red-900/80 transition-colors"
+            >
+              登出
+            </button>
+          </div>
+        ) : (
+          <GoogleSignInButton
+            onClick={handleGoogleLogin}
+            disabled={isLoggingInGoogle}
+            className="h-12"
+          />
+        )}
+      </div>
+
+      <div className="relative z-10 w-full max-w-xl space-y-8 rounded-xl border border-white/25 bg-black/60 backdrop-blur-md p-8 shadow-2xl">
         
         <div className="text-center">
           <h1 className="text-4xl font-extrabold tracking-widest text-white/90 drop-shadow-md font-serif">血染鐘樓</h1>
@@ -151,20 +296,20 @@ export const Lobby = () => {
               <input
                 type="text"
                 autoFocus
-                className="flex h-12 w-full rounded-md border border-white/20 bg-black/50 px-4 py-2 text-center text-lg text-white placeholder:text-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                className="flex h-12 w-full rounded-md border border-white/35 bg-black/50 px-4 py-2 text-center text-lg text-white placeholder:text-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 placeholder="輸入你在鎮上的名字"
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && saveName()}
               />
             </div>
-            <div className="rounded-lg border border-white/10 bg-black/30 p-4">
+            <div className="rounded-lg border border-white/25 bg-black/30 p-4">
               <label className="mb-2 block text-sm font-medium text-white/80 tracking-widest uppercase text-center">選個頭像</label>
               <AvatarPicker value={playerAvatar} onChange={setPlayerAvatar} />
             </div>
             <button
               onClick={saveName}
-              className="w-full rounded-md bg-white/10 border border-white/20 px-4 py-3 text-sm font-bold text-white hover:bg-white/20 transition-all shadow-lg"
+              className="w-full rounded-md bg-white/10 border border-white/35 px-4 py-3 text-sm font-bold text-white hover:bg-white/20 transition-all shadow-lg"
             >
               踏入鐘樓鎮
             </button>
@@ -172,9 +317,9 @@ export const Lobby = () => {
         ) : (
           <div className="space-y-8">
 
-            <div className="flex items-center justify-between rounded-lg bg-black/40 border border-white/10 p-4 shadow-inner">
+            <div className="flex items-center justify-between rounded-lg bg-black/40 border border-white/25 p-4 shadow-inner">
               <div className="flex items-center gap-3 text-white/80">
-                <div className="h-10 w-10 shrink-0 rounded-full border border-white/20 bg-black/50 overflow-hidden">
+                <div className="h-10 w-10 shrink-0 rounded-full border border-white/35 bg-black/50 overflow-hidden">
                   {playerAvatar ? (
                     <img src={playerAvatar} alt="頭像" className="h-full w-full object-cover" />
                   ) : (
@@ -188,12 +333,12 @@ export const Lobby = () => {
                 </div>
                 <div>
                   <span className="text-sm">目前身分：</span>
-                  <span className="ml-2 font-bold text-white">{playerName}</span>
+                  <span className="ml-2 font-bold text-white">{playerName || user?.displayName || "旅人"}</span>
                 </div>
               </div>
               <button
                 onClick={() => setIsEditingName(true)}
-                className="text-sm text-white/50 hover:text-white transition-colors underline underline-offset-4"
+                className="text-sm text-white/65 hover:text-white transition-colors underline underline-offset-4"
               >
                 更換身分
               </button>
@@ -202,29 +347,29 @@ export const Lobby = () => {
             <div className="grid grid-cols-3 gap-3">
               <button
                 onClick={() => navigate('/script-tool')}
-                className="rounded-md border border-indigo-500/50 bg-indigo-950/50 py-2.5 text-[15px] font-bold text-indigo-200 hover:bg-indigo-900/60 hover:text-white transition-all shadow-md flex items-center justify-center gap-1 group"
+                className="rounded-md border border-indigo-400/70 bg-indigo-950/50 py-2.5 text-[15px] font-bold text-indigo-200 hover:bg-indigo-900/60 hover:text-white transition-all shadow-md flex items-center justify-center gap-1 group"
               >
                 <span>劇本工具</span>
               </button>
               <button
                 onClick={() => setGuideTab("intro")}
-                className="rounded-md border border-white/10 bg-black/40 py-2 text-[15px] font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all"
+                className="rounded-md border border-white/25 bg-black/40 py-2 text-[15px] font-medium text-white/75 hover:bg-white/10 hover:text-white transition-all"
               >
                 遊戲介紹
               </button>
               <button
                 onClick={() => setGuideTab("tips")}
-                className="rounded-md border border-white/10 bg-black/40 py-2 text-[15px] font-medium text-white/70 hover:bg-white/10 hover:text-white transition-all"
+                className="rounded-md border border-white/25 bg-black/40 py-2 text-[15px] font-medium text-white/75 hover:bg-white/10 hover:text-white transition-all"
               >
                 新手技巧
               </button>
             </div>
 
-            <div className="border-t border-white/10 pt-6 space-y-4">
+            <div className="border-t border-white/20 pt-6 space-y-4">
               <button
                 onClick={handleCreateRoom}
                 disabled={isProcessing}
-                className="w-full rounded-md bg-white/90 px-4 py-3 text-sm font-bold text-black shadow-lg hover:bg-white transition-all disabled:opacity-50"
+                className="w-full rounded-md border border-white/40 bg-white/90 px-4 py-3 text-sm font-bold text-black shadow-lg hover:bg-white transition-all disabled:opacity-50"
               >
                 建立新房間
               </button>
@@ -232,7 +377,7 @@ export const Lobby = () => {
               <div className="flex flex-nowrap items-stretch gap-2 pt-2">
                 <input
                   type="text"
-                  className="h-12 min-w-0 flex-1 rounded-md border border-white/20 bg-black/50 px-4 py-2 text-center text-lg uppercase tracking-widest text-white placeholder:text-white/30 placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
+                  className="h-12 min-w-0 flex-1 rounded-md border border-white/35 bg-black/50 px-4 py-2 text-center text-lg uppercase tracking-widest text-white placeholder:text-white/30 placeholder:tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                   placeholder="輸入 4 碼房號"
                   maxLength={4}
                   value={roomIdInput}
@@ -242,7 +387,7 @@ export const Lobby = () => {
                 <button
                   onClick={() => handleJoinRoom(roomIdInput)}
                   disabled={isProcessing || !roomIdInput.trim()}
-                  className="h-12 shrink-0 whitespace-nowrap rounded-md border border-white/30 bg-white/20 px-6 text-sm font-bold text-white shadow-sm transition-all hover:bg-white/30 disabled:opacity-50"
+                  className="h-12 shrink-0 whitespace-nowrap rounded-md border border-white/45 bg-white/20 px-6 text-sm font-bold text-white shadow-sm transition-all hover:bg-white/30 disabled:opacity-50"
                 >
                   加入
                 </button>
@@ -280,7 +425,7 @@ export const Lobby = () => {
               </div>
 
               {publicRooms.length === 0 ? (
-                <div className="rounded-md border border-dashed border-white/20 bg-black/20 p-6 text-center text-sm text-white/40">
+                <div className="rounded-md border border-dashed border-white/30 bg-black/20 p-6 text-center text-sm text-white/45">
                   目前廣場上沒有聚集的人群
                 </div>
               ) : (
@@ -288,7 +433,7 @@ export const Lobby = () => {
                   {publicRooms.map(room => (
                     <li 
                       key={room.id} 
-                      className="flex justify-between items-center rounded-md border border-white/10 bg-white/5 p-3 hover:bg-white/10 cursor-pointer transition-colors group relative overflow-hidden" 
+                      className="flex justify-between items-center rounded-md border border-white/25 bg-white/5 p-3 hover:bg-white/10 cursor-pointer transition-colors group relative overflow-hidden" 
                       onClick={() => handleJoinRoom(room.id)}
                     >
                       <div className="flex items-center space-x-3 z-10">
@@ -321,6 +466,20 @@ export const Lobby = () => {
       </div>
 
       <LobbyGuideModal open={guideTab} onClose={() => setGuideTab(null)} />
+
+      <UserInfoModal
+        isOpen={isUserInfoOpen && isGoogleUser}
+        onClose={() => setIsUserInfoOpen(false)}
+        user={user}
+        isGoogleUser={isGoogleUser}
+        playerName={playerName}
+        playerAvatar={playerAvatar}
+        townMembership={townMembership}
+        onEditProfile={() => {
+          setIsUserInfoOpen(false);
+          setIsEditingName(true);
+        }}
+      />
 
     </div>
   );
