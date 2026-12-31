@@ -142,33 +142,49 @@ export const parseBattleReportText = (
     memberByName.set(m.name.trim().toLowerCase(), m);
   });
 
-  const playersSummary: TownReplayPlayerSummary[] = [...seatMap.values()]
-    .sort((a, b) => a.seat - b.seat)
-    .map((entry) => {
-      const playerName = entry.name || `${entry.seat}號玩家`;
-      const initialRole = entry.initialRoleRaw
-        ? findRoleByName(entry.initialRoleRaw)
-        : undefined;
-      const finalRole = entry.finalRoleRaw
-        ? findRoleByName(entry.finalRoleRaw)
-        : undefined;
-      const displayRole = initialRole || finalRole;
-      const alignmentRole = finalRole || initialRole;
-      const matchedMember = memberByName.get(playerName.toLowerCase());
+  const maxSeat = [...seatMap.keys()].reduce((max, s) => (s > max ? s : max), 0);
+  const playersSummary: TownReplayPlayerSummary[] = [];
 
-      return {
-        seat: entry.seat,
-        name: matchedMember ? matchedMember.name : playerName,
-        ...(matchedMember ? { uid: matchedMember.uid, isTownMember: true } : { isTownMember: false }),
-        ...(displayRole
-          ? { roleId: displayRole.id }
-          : entry.initialRoleRaw || entry.finalRoleRaw
-            ? { customRoleName: entry.initialRoleRaw || entry.finalRoleRaw }
-            : {}),
-        finalAlignment:
-          alignmentRole?.alignment === "evil" ? "evil" : "good",
-      };
+  for (let seat = 1; seat <= maxSeat; seat += 1) {
+    const entry = seatMap.get(seat);
+    if (!entry) {
+      // 補齊中間缺漏的座號，保留空白欄位讓說書人手動補填
+      playersSummary.push({
+        seat,
+        name: "",
+        isTownMember: false,
+        finalAlignment: "good",
+      });
+      continue;
+    }
+
+    const rawName = entry.name?.trim() || "";
+    const initialRole = entry.initialRoleRaw
+      ? findRoleByName(entry.initialRoleRaw)
+      : undefined;
+    const finalRole = entry.finalRoleRaw
+      ? findRoleByName(entry.finalRoleRaw)
+      : undefined;
+    const displayRole = initialRole || finalRole;
+    const alignmentRole = finalRole || initialRole;
+    const matchedMember = rawName
+      ? memberByName.get(rawName.toLowerCase())
+      : undefined;
+
+    playersSummary.push({
+      seat,
+      name: matchedMember ? matchedMember.name : rawName,
+      ...(matchedMember
+        ? { uid: matchedMember.uid, isTownMember: true }
+        : { isTownMember: false }),
+      ...(displayRole
+        ? { roleId: displayRole.id }
+        : entry.initialRoleRaw || entry.finalRoleRaw
+          ? { customRoleName: entry.initialRoleRaw || entry.finalRoleRaw }
+          : {}),
+      finalAlignment: alignmentRole?.alignment === "evil" ? "evil" : "good",
     });
+  }
 
   return {
     title,

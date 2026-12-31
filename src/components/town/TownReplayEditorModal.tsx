@@ -307,6 +307,7 @@ export const TownReplayEditorModal = ({
                                 <input
                                   type="text"
                                   value={s.name}
+                                  placeholder="輸入玩家名稱..."
                                   onChange={(e) => {
                                     const val = e.target.value;
                                     setSeatSummaries((prev) =>
