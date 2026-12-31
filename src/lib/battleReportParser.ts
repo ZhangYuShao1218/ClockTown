@@ -1,0 +1,165 @@
+import { AllRoles } from "../data/roles";
+import { AllScripts } from "../data/scripts";
+import type { Script } from "../data/types";
+import type { TownReplayPlayerSummary, TownStoryteller } from "../services/townService";
+
+export interface ParsedBattleReport {
+  title: string;
+  script?: Script;
+  playersSummary: TownReplayPlayerSummary[];
+  battleReportText: string;
+}
+
+const findRoleByName = (rawRole: string) => {
+  const cleaned = rawRole
+    .replace(/[（(][^）)]*[）)]/g, "")
+    .trim();
+  if (!cleaned) return undefined;
+  return Object.values(AllRoles).find(
+    (r) =>
+      r.name === cleaned ||
+      r.id.toLowerCase() === cleaned.toLowerCase(),
+  );
+};
+
+const findScriptByTitle = (titleText: string): Script | undefined => {
+  const lower = titleText.toLowerCase();
+  return Object.values(AllScripts).find(
+    (s) =>
+      lower.includes(s.name.toLowerCase()) ||
+      lower.includes(s.id.toLowerCase()),
+  );
+};
+
+/**
+ * 解析 ClockTown 匯出的「對局文字戰報」純文字，盡可能還原標題、劇本、座位玩家與角色陣營。
+ */
+export const parseBattleReportText = (
+  rawText: string,
+  townMembers: TownStoryteller[] = [],
+): ParsedBattleReport => {
+  const text = rawText.trim();
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+
+  // 1. 解析標題（優先抓 【... — 對局文字戰報】 及前面的日期）
+  let title = "";
+  const headerIdx = lines.findIndex((l) => l.includes("【") && l.includes("】"));
+  if (headerIdx !== -1) {
+    const bracketMatch = lines[headerIdx].match(/【([^】]+)】/);
+    const mainTitle = (bracketMatch?.[1] || lines[headerIdx])
+      .replace(/\s*[—–-]\s*對局文字戰報\s*$/, "")
+      .trim();
+    const prevLine = headerIdx > 0 ? lines[headerIdx - 1] : "";
+    const hasDatePrefix = /^\d{1,4}[/-]\d{1,2}/.test(prevLine);
+    title = hasDatePrefix ? `${prevLine} ${mainTitle}` : mainTitle;
+  } else {
+    title = lines.find((l) => Boolean(l)) || "歷史戰報";
+  }
+
+  const script = findScriptByTitle(title);
+
+  // 2. 分離「玩家陣容」與「對局經過」
+  const lineupStart = lines.findIndex((l) => l.includes("玩家陣容"));
+  const logStart = lines.findIndex((l) => l.includes("對局經過"));
+  const lineupLines =
+    lineupStart !== -1
+      ? lines.slice(lineupStart + 1, logStart !== -1 ? logStart : undefined)
+      : [];
+  const logLines = logStart !== -1 ? lines.slice(logStart + 1) : lines;
+
+  const seatMap = new Map<
+    number,
+    {
+      seat: number;
+      name?: string;
+      initialRoleRaw?: string;
+      finalRoleRaw?: string;
+    }
+  >();
+
+  const ensureSeat = (seat: number) => {
+    let entry = seatMap.get(seat);
+    if (!entry) {
+      entry = { seat };
+      seatMap.set(seat, entry);
+    }
+    return entry;
+  };
+
+  for (const line of lineupLines) {
+    if (!line || line.startsWith("▎")) continue;
+    const becomeMatch = line.match(
+      /^(\d+)號\s*-\s*(.+?)\s*成為了\s*【([^】]+)】/,
+    );
+    if (becomeMatch) {
+      const seat = Number(becomeMatch[1]);
+      const entry = ensureSeat(seat);
+      if (!entry.name) entry.name = becomeMatch[2].trim();
+      entry.finalRoleRaw = becomeMatch[3].trim();
+      continue;
+    }
+    const roleMatch = line.match(/^(\d+)號\s*-\s*(.+)$/);
+    if (roleMatch) {
+      const seat = Number(roleMatch[1]);
+      const entry = ensureSeat(seat);
+      entry.initialRoleRaw = roleMatch[2].trim();
+    }
+  }
+
+  // 3. 從對局經過提取每位座位的玩家名稱
+  const nameRegex = /(\d+)號\s*-\s*([^[\]→：:、\r\n]+?)(?=\s*(?:\[|→|：|:|、|$))/g;
+  for (const line of logLines) {
+    let m: RegExpExecArray | null;
+    nameRegex.lastIndex = 0;
+    while ((m = nameRegex.exec(line)) !== null) {
+      const seat = Number(m[1]);
+      const candidate = m[2].trim();
+      if (!candidate || candidate.length > 30) continue;
+      const entry = ensureSeat(seat);
+      if (!entry.name) {
+        entry.name = candidate;
+      }
+    }
+  }
+
+  // 4. 組成 TownReplayPlayerSummary[]
+  const memberByName = new Map<string, TownStoryteller>();
+  townMembers.forEach((m) => {
+    memberByName.set(m.name.trim().toLowerCase(), m);
+  });
+
+  const playersSummary: TownReplayPlayerSummary[] = [...seatMap.values()]
+    .sort((a, b) => a.seat - b.seat)
+    .map((entry) => {
+      const playerName = entry.name || `${entry.seat}號玩家`;
+      const initialRole = entry.initialRoleRaw
+        ? findRoleByName(entry.initialRoleRaw)
+        : undefined;
+      const finalRole = entry.finalRoleRaw
+        ? findRoleByName(entry.finalRoleRaw)
+        : undefined;
+      const displayRole = initialRole || finalRole;
+      const alignmentRole = finalRole || initialRole;
+      const matchedMember = memberByName.get(playerName.toLowerCase());
+
+      return {
+        seat: entry.seat,
+        name: matchedMember ? matchedMember.name : playerName,
+        ...(matchedMember ? { uid: matchedMember.uid, isTownMember: true } : { isTownMember: false }),
+        ...(displayRole
+          ? { roleId: displayRole.id }
+          : entry.initialRoleRaw || entry.finalRoleRaw
+            ? { customRoleName: entry.initialRoleRaw || entry.finalRoleRaw }
+            : {}),
+        finalAlignment:
+          alignmentRole?.alignment === "evil" ? "evil" : "good",
+      };
+    });
+
+  return {
+    title,
+    script,
+    playersSummary,
+    battleReportText: text,
+  };
+};

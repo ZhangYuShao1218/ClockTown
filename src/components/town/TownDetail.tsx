@@ -5,6 +5,7 @@ import { loginWithGoogle } from "../../services/firebase";
 import {
   applyToTown,
   approveTownApplication,
+  createManualTownReplay,
   deleteTownReplay,
   PASSCODE_MAX_LENGTH,
   rejectTownApplication,
@@ -35,6 +36,7 @@ import { AllScripts } from "../../data/scripts";
 import { usePageMeta } from "../../hooks/usePageMeta";
 import { GoogleSignInButton } from "../common/GoogleSignInButton";
 import { AVATAR_OPTIONS, readFileAsDataUrl, resizeImage } from "../../lib/imageResize";
+import { parseBattleReportText, type ParsedBattleReport } from "../../lib/battleReportParser";
 import { TownReplayEditorModal } from "./TownReplayEditorModal";
 
 const unlockStorageKey = (townId: string) => `botc_town_unlocked_${townId}`;
@@ -86,6 +88,9 @@ export const TownDetailModal = ({
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [viewingReplay, setViewingReplay] = useState<TownReplaySummary | null>(null);
   const [editingReplay, setEditingReplay] = useState<TownReplaySummary | null>(null);
+  const [isPasteImportOpen, setIsPasteImportOpen] = useState(false);
+  const [pasteReportInput, setPasteReportInput] = useState("");
+  const [manualDraft, setManualDraft] = useState<ParsedBattleReport | null>(null);
 
   usePageMeta({
     title: town ? `${town.name}｜ClockTown 小鎮戰績` : "小鎮戰績｜ClockTown 鐘樓鎮",
@@ -135,6 +140,11 @@ export const TownDetailModal = ({
     isGoogleUser && townId && myMembership?.townId === townId,
   );
   const canManageTown = isMayor;
+  const canRecordManualReplay = Boolean(
+    isMayor ||
+      (isTownMember &&
+        (myMembership?.role === "storyteller" || myMembership?.role === "mayor")),
+  );
 
   useEffect(() => {
     if (!townId || !canManageTown) {
@@ -1154,6 +1164,18 @@ export const TownDetailModal = ({
                     <option value="good">正義勝利</option>
                     <option value="evil">邪惡勝利</option>
                   </select>
+                  {canRecordManualReplay && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPasteReportInput("");
+                        setIsPasteImportOpen(true);
+                      }}
+                      className="rounded-md border border-amber-400/50 bg-amber-950/60 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/70 transition-colors"
+                    >
+                      + 補登戰報
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1223,12 +1245,18 @@ export const TownDetailModal = ({
                           onClick={(e) => e.stopPropagation()}
                           className="flex items-center gap-2"
                         >
-                          <button
-                            onClick={() => navigate(`/replay/${r.replayId}`)}
-                            className="rounded-md bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
-                          >
-                            復盤
-                          </button>
+                          {r.hasReplay === false ? (
+                            <span className="rounded-md border border-white/15 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-white/45">
+                              不支援復盤
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => navigate(`/replay/${r.replayId}`)}
+                              className="rounded-md bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
+                            >
+                              復盤
+                            </button>
+                          )}
                           {canEditThisReplay && (
                             <button
                               type="button"
@@ -1400,13 +1428,19 @@ export const TownDetailModal = ({
                     編輯
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => navigate(`/replay/${viewingReplay.replayId}`)}
-                  className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
-                >
-                  覆盤
-                </button>
+                {viewingReplay.hasReplay === false ? (
+                  <span className="rounded-md border border-white/15 bg-zinc-900/80 px-3 py-1.5 text-xs text-white/45">
+                    不支援復盤
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/replay/${viewingReplay.replayId}`)}
+                    className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
+                  >
+                    覆盤
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setViewingReplay(null)}
@@ -1497,8 +1531,119 @@ export const TownDetailModal = ({
               playersSummary: data.playersSummary,
               scriptId: data.scriptOverride?.scriptId,
               scriptName: data.scriptOverride?.scriptName,
+              hasReplay: editingReplay.hasReplay,
             });
             setActionMsg({ type: "ok", text: "已更新戰報內容。" });
+          }}
+        />
+      )}
+
+      {isPasteImportOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsPasteImportOpen(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl rounded-2xl border border-amber-200/30 bg-zinc-900/95 p-6 text-zinc-100 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-amber-200">補登歷史戰報（不支援復盤）</h3>
+                <p className="text-xs text-zinc-400">
+                  可貼上過去匯出的對局文字戰報，系統會自動解析標題、劇本與玩家陣容；也可直接空白建立後手動填寫。
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPasteImportOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+              >
+                ✕
+              </button>
+            </div>
+            <textarea
+              value={pasteReportInput}
+              onChange={(e) => setPasteReportInput(e.target.value)}
+              rows={12}
+              placeholder="在此貼上完整對局文字戰報（選填）..."
+              className="w-full rounded-lg border border-white/15 bg-black/60 p-3 text-xs leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-300/60"
+            />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsPasteImportOpen(false)}
+                className="rounded-lg border border-white/20 bg-zinc-800 px-4 py-2 text-xs font-bold text-zinc-200 hover:bg-zinc-700"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPasteImportOpen(false);
+                  setManualDraft({
+                    title: "歷史戰報",
+                    playersSummary: [],
+                    battleReportText: "",
+                  });
+                }}
+                className="rounded-lg border border-indigo-400/40 bg-indigo-950/60 px-4 py-2 text-xs font-bold text-indigo-200 hover:bg-indigo-900/70"
+              >
+                空白建立
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const parsed = parseBattleReportText(pasteReportInput, storytellers);
+                  setIsPasteImportOpen(false);
+                  setManualDraft(parsed);
+                }}
+                className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-500"
+              >
+                解析並進入編輯
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {manualDraft && town && (
+        <TownReplayEditorModal
+          isOpen={Boolean(manualDraft)}
+          onClose={() => setManualDraft(null)}
+          mode="manual_create"
+          townId={town.id}
+          storytellerUid={user?.uid}
+          initialTitle={manualDraft.title}
+          initialWinner={null}
+          initialNote="歷史補登（不支援復盤）"
+          initialBattleReportText={manualDraft.battleReportText}
+          initialTags={[]}
+          initialSeats={manualDraft.playersSummary}
+          initialScript={manualDraft.script}
+          onSubmit={async (data) => {
+            if (!user?.uid) return;
+            const myDisplayName =
+              localStorage.getItem("botc_player_name")?.trim() ||
+              user.displayName ||
+              user.email?.split("@")[0] ||
+              "說書人";
+            await createManualTownReplay(town.id, {
+              title: data.title,
+              winner: data.winner,
+              storytellerUid: user.uid,
+              storytellerName: myDisplayName,
+              note: data.note,
+              battleReportText: data.battleReportText,
+              tags: data.tags,
+              playersSummary: data.playersSummary,
+              scriptId: data.scriptOverride?.scriptId || manualDraft.script?.id,
+              scriptName: data.scriptOverride?.scriptName || manualDraft.script?.name,
+            });
+            setActionMsg({ type: "ok", text: "已補登戰報至小鎮。" });
           }}
         />
       )}

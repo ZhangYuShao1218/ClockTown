@@ -27,7 +27,7 @@ export interface TownReplayEditorSubmitData {
 export interface TownReplayEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  mode: "save_and_replay" | "edit_existing";
+  mode: "save_and_replay" | "edit_existing" | "manual_create";
   townId?: string | null;
   storytellerUid?: string;
   initialTitle: string;
@@ -146,9 +146,11 @@ export const TownReplayEditorModal = ({
   const submitButtonLabel =
     mode === "edit_existing"
       ? "儲存變更"
-      : townId && storytellerUid
-        ? "儲存&復盤"
-        : "復盤";
+      : mode === "manual_create"
+        ? "新增戰報"
+        : townId && storytellerUid
+          ? "儲存&復盤"
+          : "復盤";
 
   return (
     <>
@@ -238,9 +240,30 @@ export const TownReplayEditorModal = ({
                 <>
                   {seatSummaries.length > 0 && (
                     <div>
-                      <label className="mb-1.5 block text-sm font-bold text-amber-200/90">
-                        玩家座位紀錄
-                      </label>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <label className="block text-sm font-bold text-amber-200/90">
+                          玩家座位紀錄
+                        </label>
+                        {mode === "manual_create" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSeatSummaries((prev) => [
+                                ...prev,
+                                {
+                                  seat: prev.length + 1,
+                                  name: `${prev.length + 1}號玩家`,
+                                  finalAlignment: "good",
+                                  isTownMember: false,
+                                },
+                              ])
+                            }
+                            className="rounded border border-amber-400/40 bg-amber-950/50 px-2.5 py-0.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60"
+                          >
+                            + 新增座位
+                          </button>
+                        )}
+                      </div>
                       <div className="max-h-60 overflow-y-auto rounded-lg border border-white/15 bg-black/40 p-3 space-y-2">
                         <div className="grid grid-cols-[44px_minmax(130px,1fr)_minmax(140px,1fr)_80px_92px] items-center gap-2 border-b border-white/10 pb-2 text-xs font-bold text-zinc-300">
                           <span className="text-center">座位</span>

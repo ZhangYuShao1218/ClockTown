@@ -75,6 +75,7 @@ export interface TownReplaySummary {
   tags?: string[];
   createdAt: number;
   endedAt: number;
+  hasReplay?: boolean;
   playersSummary: TownReplayPlayerSummary[];
 }
 
@@ -559,6 +560,71 @@ export const deleteTownReplay = async (townId: string, replayId: string) => {
   });
 };
 
+const cleanPlayersSummary = (
+  list: TownReplayPlayerSummary[] | undefined,
+): TownReplayPlayerSummary[] =>
+  (list || []).map((p) => ({
+    name: p.name || "未知玩家",
+    ...(typeof p.seat === "number" ? { seat: p.seat } : {}),
+    ...(p.uid ? { uid: p.uid } : {}),
+    ...(p.roleId ? { roleId: p.roleId } : {}),
+    ...(p.customRoleName !== undefined && p.customRoleName.trim()
+      ? { customRoleName: p.customRoleName.trim() }
+      : {}),
+    ...(p.finalAlignment ? { finalAlignment: p.finalAlignment } : {}),
+    ...(typeof p.isTownMember === "boolean" ? { isTownMember: p.isTownMember } : {}),
+  }));
+
+export const createManualTownReplay = async (
+  townId: string,
+  params: {
+    title: string;
+    winner: "good" | "evil" | null;
+    storytellerUid: string;
+    storytellerName: string;
+    note?: string;
+    battleReportText?: string;
+    tags?: string[];
+    playersSummary?: TownReplayPlayerSummary[];
+    scriptId?: string;
+    scriptName?: string;
+    playedAt?: number;
+  },
+): Promise<string> => {
+  const newRef = push(nref(`townReplays/${townId}`));
+  const replayId = newRef.key;
+  if (!replayId) throw new Error("無法建立戰報 ID");
+
+  const cleanedSummary = cleanPlayersSummary(params.playersSummary);
+  const ts = params.playedAt || Date.now();
+  const payload: TownReplaySummary = {
+    replayId,
+    roomId: "",
+    townId,
+    title: params.title.trim(),
+    ...(params.scriptId ? { scriptId: params.scriptId } : {}),
+    ...(params.scriptName ? { scriptName: params.scriptName } : {}),
+    winner: params.winner,
+    playerCount: cleanedSummary.length,
+    storytellerUid: params.storytellerUid,
+    storytellerName: params.storytellerName,
+    ...(params.note?.trim() ? { note: params.note.trim() } : {}),
+    ...(params.battleReportText?.trim()
+      ? { battleReportText: params.battleReportText.trim() }
+      : {}),
+    ...(params.tags && params.tags.length > 0 ? { tags: params.tags } : {}),
+    createdAt: ts,
+    endedAt: ts,
+    hasReplay: false,
+    playersSummary: cleanedSummary,
+  };
+
+  await update(nref(), {
+    [`townReplays/${townId}/${replayId}`]: payload,
+  });
+  return replayId;
+};
+
 export const updateTownReplay = async (
   townId: string,
   replayId: string,
@@ -571,19 +637,11 @@ export const updateTownReplay = async (
     playersSummary?: TownReplayPlayerSummary[];
     scriptId?: string;
     scriptName?: string;
+    hasReplay?: boolean;
   },
 ) => {
-  const cleanedSummary = (patch.playersSummary || []).map((p) => ({
-    name: p.name || "未知玩家",
-    ...(typeof p.seat === "number" ? { seat: p.seat } : {}),
-    ...(p.uid ? { uid: p.uid } : {}),
-    ...(p.roleId ? { roleId: p.roleId } : {}),
-    ...(p.customRoleName !== undefined && p.customRoleName.trim()
-      ? { customRoleName: p.customRoleName.trim() }
-      : {}),
-    ...(p.finalAlignment ? { finalAlignment: p.finalAlignment } : {}),
-    ...(typeof p.isTownMember === "boolean" ? { isTownMember: p.isTownMember } : {}),
-  }));
+  const cleanedSummary = cleanPlayersSummary(patch.playersSummary);
+  const includeFullReplay = patch.hasReplay !== false;
 
   const updates: Record<string, unknown> = {
     [`townReplays/${townId}/${replayId}/title`]: patch.title.trim(),
@@ -594,21 +652,25 @@ export const updateTownReplay = async (
     [`townReplays/${townId}/${replayId}/tags`]:
       patch.tags && patch.tags.length > 0 ? patch.tags : null,
     [`townReplays/${townId}/${replayId}/playersSummary`]: cleanedSummary,
-    [`replays/${replayId}/title`]: patch.title.trim(),
-    [`replays/${replayId}/winner`]: patch.winner,
-    [`replays/${replayId}/note`]: patch.note?.trim() || null,
-    [`replays/${replayId}/battleReportText`]:
-      patch.battleReportText?.trim() || null,
-    [`replays/${replayId}/playersSummary`]: cleanedSummary,
+    ...(includeFullReplay
+      ? {
+          [`replays/${replayId}/title`]: patch.title.trim(),
+          [`replays/${replayId}/winner`]: patch.winner,
+          [`replays/${replayId}/note`]: patch.note?.trim() || null,
+          [`replays/${replayId}/battleReportText`]:
+            patch.battleReportText?.trim() || null,
+          [`replays/${replayId}/playersSummary`]: cleanedSummary,
+        }
+      : {}),
   };
 
   if (patch.scriptId) {
     updates[`townReplays/${townId}/${replayId}/scriptId`] = patch.scriptId;
-    updates[`replays/${replayId}/scriptId`] = patch.scriptId;
+    if (includeFullReplay) updates[`replays/${replayId}/scriptId`] = patch.scriptId;
   }
   if (patch.scriptName) {
     updates[`townReplays/${townId}/${replayId}/scriptName`] = patch.scriptName;
-    updates[`replays/${replayId}/scriptName`] = patch.scriptName;
+    if (includeFullReplay) updates[`replays/${replayId}/scriptName`] = patch.scriptName;
   }
 
   await update(nref(), updates);
