@@ -36,6 +36,12 @@ const findRoleByName = (rawRole: string) => {
   );
 };
 
+const findParenRole = (rawRole: string) => {
+  const m = rawRole.match(/[（(]([^）)]+)[）)]/);
+  if (!m) return undefined;
+  return findRoleByName(m[1]);
+};
+
 const findScriptByTitle = (titleText: string): Script | undefined => {
   const lower = titleText.toLowerCase();
   return Object.values(AllScripts).find(
@@ -53,7 +59,10 @@ export const parseBattleReportText = (
   townMembers: TownStoryteller[] = [],
 ): ParsedBattleReport => {
   const text = rawText.trim();
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const normalizedLines = text
+    .replace(/\[\/?(yellow|blue|red)\]/g, "")
+    .replace(/#([^\s，。、：；！？（）()丨\n]+)/g, "$1");
+  const lines = normalizedLines.split(/\r?\n/).map((l) => l.trim());
 
   // 1. 解析標題與對局日期（日期不加進標題，改存至 playedDate 時間欄位）
   let title = "";
@@ -101,7 +110,7 @@ export const parseBattleReportText = (
   };
 
   for (const line of lineupLines) {
-    if (!line || line.startsWith("▎")) continue;
+    if (!line || line.startsWith("▎") || line.startsWith("本局惡魔的偽裝為")) continue;
     const becomeMatch = line.match(
       /^(\d+)號\s*-\s*(.+?)\s*成為了\s*【([^】]+)】/,
     );
@@ -116,11 +125,27 @@ export const parseBattleReportText = (
     if (roleMatch) {
       const seat = Number(roleMatch[1]);
       const entry = ensureSeat(seat);
-      entry.initialRoleRaw = roleMatch[2].trim();
+      const rawRight = roleMatch[2].trim();
+      // 新版戰報格式：`1號 - 角色 (#真角色)丨玩家名稱`
+      const pipeIdx = rawRight.indexOf("丨");
+      if (pipeIdx !== -1) {
+        const rolePart = rawRight.slice(0, pipeIdx).trim();
+        const playerPart = rawRight.slice(pipeIdx + 1).trim();
+        if (rolePart && rolePart !== "未分配角色") {
+          entry.initialRoleRaw = rolePart;
+        }
+        if (playerPart) {
+          entry.name = playerPart;
+        }
+      } else {
+        if (rawRight !== "未分配角色") {
+          entry.initialRoleRaw = rawRight;
+        }
+      }
     }
   }
 
-  // 3. 從對局經過提取每位座位的玩家名稱
+  // 3. 從對局經過提取每位座位的玩家名稱（相容舊版 `1號 - 玩家名稱` 格式；若已由 `丨` 取得則不覆蓋）
   const nameRegex = /(\d+)號\s*-\s*([^[\]→：:、\r\n]+?)(?=\s*(?:\[|→|：|:|、|$))/g;
   for (const line of logLines) {
     let m: RegExpExecArray | null;
@@ -162,11 +187,14 @@ export const parseBattleReportText = (
     const initialRole = entry.initialRoleRaw
       ? findRoleByName(entry.initialRoleRaw)
       : undefined;
+    const parenRole = entry.initialRoleRaw
+      ? findParenRole(entry.initialRoleRaw)
+      : undefined;
     const finalRole = entry.finalRoleRaw
       ? findRoleByName(entry.finalRoleRaw)
       : undefined;
     const displayRole = initialRole || finalRole;
-    const alignmentRole = finalRole || initialRole;
+    const alignmentRole = finalRole || parenRole || initialRole;
     const matchedMember = rawName
       ? memberByName.get(rawName.toLowerCase())
       : undefined;
