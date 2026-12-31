@@ -625,6 +625,32 @@ export const createManualTownReplay = async (
   return replayId;
 };
 
+export const formatReplayDate = (ts?: number): string => {
+  if (!ts) return "";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}/${m}/${day}`;
+};
+
+export const toDateInputValue = (ts?: number): string => {
+  const d = ts ? new Date(ts) : new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
+export const parseDateInputToTimestamp = (dateStr?: string): number | undefined => {
+  const trimmed = dateStr?.trim();
+  if (!trimmed) return undefined;
+  const ts = new Date(`${trimmed}T12:00:00`).getTime();
+  return Number.isNaN(ts) ? undefined : ts;
+};
+
 export const updateTownReplay = async (
   townId: string,
   replayId: string,
@@ -638,10 +664,12 @@ export const updateTownReplay = async (
     scriptId?: string;
     scriptName?: string;
     hasReplay?: boolean;
+    playedDate?: string;
   },
 ) => {
   const cleanedSummary = cleanPlayersSummary(patch.playersSummary);
   const includeFullReplay = patch.hasReplay !== false;
+  const playedAt = parseDateInputToTimestamp(patch.playedDate);
 
   const updates: Record<string, unknown> = {
     [`townReplays/${townId}/${replayId}/title`]: patch.title.trim(),
@@ -652,6 +680,7 @@ export const updateTownReplay = async (
     [`townReplays/${townId}/${replayId}/tags`]:
       patch.tags && patch.tags.length > 0 ? patch.tags : null,
     [`townReplays/${townId}/${replayId}/playersSummary`]: cleanedSummary,
+    ...(playedAt ? { [`townReplays/${townId}/${replayId}/endedAt`]: playedAt } : {}),
     ...(includeFullReplay
       ? {
           [`replays/${replayId}/title`]: patch.title.trim(),
@@ -660,6 +689,7 @@ export const updateTownReplay = async (
           [`replays/${replayId}/battleReportText`]:
             patch.battleReportText?.trim() || null,
           [`replays/${replayId}/playersSummary`]: cleanedSummary,
+          ...(playedAt ? { [`replays/${replayId}/endedAt`]: playedAt } : {}),
         }
       : {}),
   };

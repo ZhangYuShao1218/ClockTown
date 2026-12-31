@@ -8,6 +8,7 @@ import type { Script } from "../../data/types";
 import { ScriptSelectionModal } from "../game/ScriptSelectionModal";
 import {
   subscribeTown,
+  toDateInputValue,
   updateTownCustomTags,
   type Town,
   type TownReplayPlayerSummary,
@@ -22,6 +23,7 @@ export interface TownReplayEditorSubmitData {
   tags: string[];
   playersSummary: TownReplayPlayerSummary[];
   scriptOverride?: { scriptId?: string; scriptName?: string };
+  playedDate: string;
 }
 
 export interface TownReplayEditorModalProps {
@@ -31,6 +33,7 @@ export interface TownReplayEditorModalProps {
   townId?: string | null;
   storytellerUid?: string;
   initialTitle: string;
+  initialPlayedDate?: string;
   initialWinner: "good" | "evil" | null;
   initialNote?: string;
   initialBattleReportText?: string;
@@ -57,6 +60,7 @@ export const TownReplayEditorModal = ({
   townId,
   storytellerUid,
   initialTitle,
+  initialPlayedDate,
   initialWinner,
   initialNote = "",
   initialBattleReportText = "",
@@ -66,6 +70,7 @@ export const TownReplayEditorModal = ({
   onSubmit,
 }: TownReplayEditorModalProps) => {
   const [title, setTitle] = useState(initialTitle);
+  const [playedDate, setPlayedDate] = useState(initialPlayedDate || toDateInputValue());
   const [winner, setWinner] = useState<"good" | "evil" | "none">(
     initialWinner || "none",
   );
@@ -91,6 +96,7 @@ export const TownReplayEditorModal = ({
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       setTitle(initialTitle);
+      setPlayedDate(initialPlayedDate || toDateInputValue());
       setWinner(initialWinner || "none");
       setNote(initialNote);
       setBattleReportText(initialBattleReportText);
@@ -108,6 +114,7 @@ export const TownReplayEditorModal = ({
   }, [
     isOpen,
     initialTitle,
+    initialPlayedDate,
     initialWinner,
     initialNote,
     initialBattleReportText,
@@ -164,7 +171,7 @@ export const TownReplayEditorModal = ({
             className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-amber-200/30 bg-zinc-900 p-6 text-white shadow-2xl space-y-4"
           >
             <div className="space-y-4 text-sm">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-[1fr_160px_1fr]">
                 <div>
                   <label className="mb-1.5 block text-sm font-bold text-amber-200/90">
                     對局標題
@@ -174,6 +181,17 @@ export const TownReplayEditorModal = ({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     className="w-full rounded-md border border-white/20 bg-black/60 px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-amber-200/90">
+                    對局日期
+                  </label>
+                  <input
+                    type="date"
+                    value={playedDate}
+                    onChange={(e) => setPlayedDate(e.target.value)}
+                    className="w-full rounded-md border border-white/20 bg-black/60 px-3 py-2 text-white [color-scheme:dark]"
                   />
                 </div>
                 <div>
@@ -544,6 +562,7 @@ export const TownReplayEditorModal = ({
                       battleReportText,
                       tags: selectedTags,
                       playersSummary: seatSummaries,
+                      playedDate,
                       scriptOverride: selectedScript
                         ? {
                             scriptId: selectedScript.id,

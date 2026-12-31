@@ -7,6 +7,8 @@ import {
   approveTownApplication,
   createManualTownReplay,
   deleteTownReplay,
+  formatReplayDate,
+  parseDateInputToTimestamp,
   PASSCODE_MAX_LENGTH,
   rejectTownApplication,
   removeTownStoryteller,
@@ -17,6 +19,7 @@ import {
   subscribeTownReplays,
   subscribeTownSecretPasscode,
   subscribeTownStorytellers,
+  toDateInputValue,
   updateTownCustomTags,
   updateTownIcon,
   updateTownInfo,
@@ -1194,8 +1197,8 @@ export const TownDetailModal = ({
                       onClick={() => setViewingReplay(r)}
                       className="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/10 hover:border-amber-300/35"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-base font-bold text-white">{r.title}</span>
                             {r.winner === "good" && (
@@ -1234,7 +1237,7 @@ export const TownDetailModal = ({
                             <span>•</span>
                             <span>人數：{r.playerCount} 人</span>
                             <span>•</span>
-                            <span>{new Date(r.endedAt || r.createdAt).toLocaleString("zh-TW")}</span>
+                            <span>日期：{formatReplayDate(r.endedAt || r.createdAt)}</span>
                           </div>
                           {r.note && (
                             <p className="mt-1 text-xs text-amber-200/80">備註：{r.note}</p>
@@ -1243,7 +1246,7 @@ export const TownDetailModal = ({
 
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex items-center gap-2"
+                          className="flex shrink-0 items-center gap-2 whitespace-nowrap"
                         >
                           {r.hasReplay === false ? (
                             <span className="rounded-md border border-white/15 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-white/45">
@@ -1404,17 +1407,17 @@ export const TownDetailModal = ({
             className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-200/35 bg-zinc-800/95 p-6 text-zinc-100 shadow-2xl space-y-4"
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/15 pb-3">
-              <div>
-                <h3 className="text-xl font-bold text-amber-200">{viewingReplay.title}</h3>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-xl font-bold text-amber-200 break-words">{viewingReplay.title}</h3>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-300">
                   <span>劇本：{viewingReplay.scriptName || viewingReplay.scriptId || "未知"}</span>
                   <span>•</span>
                   <span>說書人：{viewingReplay.storytellerName}</span>
                   <span>•</span>
-                  <span>{new Date(viewingReplay.endedAt || viewingReplay.createdAt).toLocaleString("zh-TW")}</span>
+                  <span>日期：{formatReplayDate(viewingReplay.endedAt || viewingReplay.createdAt)}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
                 {(canManageTown || (isGoogleUser && user?.uid === viewingReplay.storytellerUid)) && (
                   <button
                     type="button"
@@ -1423,20 +1426,20 @@ export const TownDetailModal = ({
                       setViewingReplay(null);
                       setEditingReplay(target);
                     }}
-                    className="rounded-md border border-indigo-400/50 bg-indigo-950/60 px-3 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-900/70"
+                    className="shrink-0 rounded-md border border-indigo-400/50 bg-indigo-950/60 px-3 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-900/70"
                   >
                     編輯
                   </button>
                 )}
                 {viewingReplay.hasReplay === false ? (
-                  <span className="rounded-md border border-white/15 bg-zinc-900/80 px-3 py-1.5 text-xs text-white/45">
+                  <span className="shrink-0 rounded-md border border-white/15 bg-zinc-900/80 px-3 py-1.5 text-xs text-white/45">
                     不支援復盤
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => navigate(`/replay/${viewingReplay.replayId}`)}
-                    className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
+                    className="shrink-0 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
                   >
                     覆盤
                   </button>
@@ -1444,7 +1447,7 @@ export const TownDetailModal = ({
                 <button
                   type="button"
                   onClick={() => setViewingReplay(null)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-zinc-900 text-zinc-200 hover:bg-black"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/25 bg-zinc-900 text-zinc-200 hover:bg-black"
                 >
                   ✕
                 </button>
@@ -1513,6 +1516,7 @@ export const TownDetailModal = ({
           townId={town.id}
           storytellerUid={user?.uid}
           initialTitle={editingReplay.title}
+          initialPlayedDate={toDateInputValue(editingReplay.endedAt || editingReplay.createdAt)}
           initialWinner={editingReplay.winner || null}
           initialNote={editingReplay.note || ""}
           initialBattleReportText={editingReplay.battleReportText || ""}
@@ -1532,6 +1536,7 @@ export const TownDetailModal = ({
               scriptId: data.scriptOverride?.scriptId,
               scriptName: data.scriptOverride?.scriptName,
               hasReplay: editingReplay.hasReplay,
+              playedDate: data.playedDate,
             });
             setActionMsg({ type: "ok", text: "已更新戰報內容。" });
           }}
@@ -1618,6 +1623,7 @@ export const TownDetailModal = ({
           townId={town.id}
           storytellerUid={user?.uid}
           initialTitle={manualDraft.title}
+          initialPlayedDate={manualDraft.playedDate}
           initialWinner={null}
           initialNote="歷史補登（不支援復盤）"
           initialBattleReportText={manualDraft.battleReportText}
@@ -1642,6 +1648,7 @@ export const TownDetailModal = ({
               playersSummary: data.playersSummary,
               scriptId: data.scriptOverride?.scriptId || manualDraft.script?.id,
               scriptName: data.scriptOverride?.scriptName || manualDraft.script?.name,
+              playedAt: parseDateInputToTimestamp(data.playedDate),
             });
             setActionMsg({ type: "ok", text: "已補登戰報至小鎮。" });
           }}

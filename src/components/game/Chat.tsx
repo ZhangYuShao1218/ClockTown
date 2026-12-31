@@ -442,6 +442,7 @@ export const Chat = ({
         grimoireTokens: mergedTokensBySeat,
         voteHistory,
         script,
+        bluffs: latestBluffs,
       });
       const battleReport = exportBattleReportPlainText(
         rawReport,

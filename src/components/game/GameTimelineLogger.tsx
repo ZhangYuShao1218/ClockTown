@@ -52,6 +52,7 @@ interface GameTimelineLoggerProps {
   grimoireTokens?: Record<string, SeatToken[] | undefined> | null;
   voteHistory?: VoteHistoryRecord[];
   script?: Script;
+  bluffs?: (string | null)[];
   isReplayActive: boolean;
   replayMode?: any;
   townId?: string | null;
@@ -123,6 +124,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
   grimoireTokens,
   voteHistory,
   script,
+  bluffs = [],
   isReplayActive,
   replayMode,
   townId,
@@ -146,8 +148,9 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
         grimoireTokens,
         voteHistory,
         script,
+        bluffs,
       }),
-    [timeline, players, grimoireState, grimoireTokens, voteHistory, script],
+    [timeline, players, grimoireState, grimoireTokens, voteHistory, script, bluffs],
   );
   const templateLines = useMemo(() => templateDraft.split('\n'), [templateDraft]);
 
@@ -1254,6 +1257,7 @@ export const GameTimelineLogger: React.FC<GameTimelineLoggerProps> = ({
               tags: data.tags,
               playersSummaryOverride: data.playersSummary,
               scriptOverride: data.scriptOverride,
+              playedAt: data.playedDate ? new Date(`${data.playedDate}T12:00:00`).getTime() : undefined,
             });
           }
           startRoomReplay(roomId);

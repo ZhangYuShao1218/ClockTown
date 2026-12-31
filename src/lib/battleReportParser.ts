@@ -5,10 +5,24 @@ import type { TownReplayPlayerSummary, TownStoryteller } from "../services/townS
 
 export interface ParsedBattleReport {
   title: string;
+  playedDate?: string;
   script?: Script;
   playersSummary: TownReplayPlayerSummary[];
   battleReportText: string;
 }
+
+const parseDatePrefix = (line: string): string | undefined => {
+  const full = line.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+  if (full) {
+    return `${full[1]}-${full[2].padStart(2, "0")}-${full[3].padStart(2, "0")}`;
+  }
+  const short = line.match(/^(\d{1,2})[/-](\d{1,2})$/);
+  if (short) {
+    const year = new Date().getFullYear();
+    return `${year}-${short[1].padStart(2, "0")}-${short[2].padStart(2, "0")}`;
+  }
+  return undefined;
+};
 
 const findRoleByName = (rawRole: string) => {
   const cleaned = rawRole
@@ -41,17 +55,17 @@ export const parseBattleReportText = (
   const text = rawText.trim();
   const lines = text.split(/\r?\n/).map((l) => l.trim());
 
-  // 1. 解析標題（優先抓 【... — 對局文字戰報】 及前面的日期）
+  // 1. 解析標題與對局日期（日期不加進標題，改存至 playedDate 時間欄位）
   let title = "";
+  let playedDate: string | undefined;
   const headerIdx = lines.findIndex((l) => l.includes("【") && l.includes("】"));
   if (headerIdx !== -1) {
     const bracketMatch = lines[headerIdx].match(/【([^】]+)】/);
-    const mainTitle = (bracketMatch?.[1] || lines[headerIdx])
+    title = (bracketMatch?.[1] || lines[headerIdx])
       .replace(/\s*[—–-]\s*對局文字戰報\s*$/, "")
       .trim();
     const prevLine = headerIdx > 0 ? lines[headerIdx - 1] : "";
-    const hasDatePrefix = /^\d{1,4}[/-]\d{1,2}/.test(prevLine);
-    title = hasDatePrefix ? `${prevLine} ${mainTitle}` : mainTitle;
+    playedDate = parseDatePrefix(prevLine);
   } else {
     title = lines.find((l) => Boolean(l)) || "歷史戰報";
   }
@@ -158,6 +172,7 @@ export const parseBattleReportText = (
 
   return {
     title,
+    ...(playedDate ? { playedDate } : {}),
     script,
     playersSummary,
     battleReportText: text,

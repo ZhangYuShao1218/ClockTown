@@ -837,6 +837,7 @@ export const Room = () => {
                     grimoireTokens={gameState.private?.grimoireTokens?.[gameState?.public?.hostId]}
                     voteHistory={Array.isArray(gameState?.public?.voteHistory) ? gameState.public.voteHistory.filter(Boolean) : Object.values(gameState?.public?.voteHistory || {}).filter(Boolean)}
                     script={currentScript}
+                    bluffs={bluffs}
                     isReplayActive={isReplayActive}
                     replayMode={replayMode}
                     townId={gameState?.public?.townId}

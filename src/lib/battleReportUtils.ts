@@ -72,8 +72,9 @@ export function generateBattleReportDraft(params: {
   grimoireTokens?: Record<string, SeatToken[] | undefined> | null;
   voteHistory?: VoteHistoryRecord[];
   script?: Script;
+  bluffs?: (string | null)[];
 }): string {
-  const { events, players, grimoireState, grimoireTokens, voteHistory = [], script } = params;
+  const { events, players, grimoireState, grimoireTokens, voteHistory = [], script, bluffs = [] } = params;
   const lines: string[] = [];
 
   lines.push(`【${script?.name || '血染鐘樓'} — 對局文字戰報】`);
@@ -102,6 +103,14 @@ export function generateBattleReportDraft(params: {
         lines.push(`[yellow]${seat}號[/yellow] - 未分配角色${trueRoleSuffix}${playerSuffix}`);
       }
     });
+    const bluffRoles = (bluffs || [])
+      .filter((id): id is string => Boolean(id))
+      .map((id) => findRoleByNameOrId(id, script))
+      .filter((r): r is Role => Boolean(r));
+    const bluffText = bluffRoles.length > 0
+      ? bluffRoles.map((r) => `#${r.name}`).join('、')
+      : '無';
+    lines.push(`本局惡魔的偽裝為 : ${bluffText}`);
     lines.push('');
   }
 

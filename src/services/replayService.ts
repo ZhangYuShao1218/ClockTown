@@ -270,6 +270,7 @@ export const saveRoomReplayToTown = async (params: {
   tags?: string[];
   playersSummaryOverride?: TownReplayPlayerSummary[];
   scriptOverride?: { scriptId?: string; scriptName?: string };
+  playedAt?: number;
 }): Promise<string> => {
   const replay = await getGameReplay(params.roomId);
   if (!replay) {
@@ -385,7 +386,7 @@ export const saveRoomReplayToTown = async (params: {
     throw new Error("無法產生戰報 ID。");
   }
 
-  const now = Date.now();
+  const endedAt = params.playedAt || Date.now();
   const finalScriptId = params.scriptOverride?.scriptId || replay.scriptId;
   const finalScriptName = params.scriptOverride?.scriptName || replay.scriptName;
   const fullReplay: GameReplay = {
@@ -401,7 +402,7 @@ export const saveRoomReplayToTown = async (params: {
     storytellerUid: params.storytellerUid,
     storytellerName: params.storytellerName,
     winner: params.winner,
-    endedAt: now,
+    endedAt,
     players: cleanedPlayers,
     playersSummary,
     timeline: cleanedTimeline,
@@ -422,7 +423,7 @@ export const saveRoomReplayToTown = async (params: {
     ...(fullReplay.battleReportText ? { battleReportText: fullReplay.battleReportText } : {}),
     ...(params.tags && params.tags.length > 0 ? { tags: params.tags } : {}),
     createdAt: replay.createdAt,
-    endedAt: now,
+    endedAt,
     playersSummary,
   };
 
