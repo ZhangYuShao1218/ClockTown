@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { User } from "firebase/auth";
-import { AllRoles } from "../../data/roles";
 import { loginWithGoogle } from "../../services/firebase";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import {
+  computeMemberStats,
   subscribeTownReplays,
   type StorytellerTownMembership,
   type TownReplaySummary,
@@ -45,56 +45,10 @@ export const UserInfoModal = ({
     return () => unsub();
   }, [isOpen, townMembership?.townId]);
 
-  const personalStats = useMemo(() => {
-    const myNames = new Set(
-      [playerName, user?.displayName]
-        .map((n) => n?.trim().toLowerCase())
-        .filter((n): n is string => Boolean(n)),
-    );
-    let redTotal = 0;
-    let redWins = 0;
-    let blueTotal = 0;
-    let blueWins = 0;
-
-    const myUid = user?.uid;
-
-    for (const r of townReplays) {
-      if (r.winner !== "good" && r.winner !== "evil") continue;
-      // 已登入玩家優先以 uid 識別（更換遊戲 ID 仍能累積過往戰績，也不會與同名玩家混淆）；
-      // 僅在該筆座位紀錄缺少 uid 時才退回比對遊戲名稱
-      const myEntry = (r.playersSummary || []).find((p) => {
-        if (myUid && p.uid) {
-          return p.uid === myUid;
-        }
-        return myNames.has(p.name.trim().toLowerCase());
-      });
-      if (!myEntry) continue;
-      const alignment =
-        myEntry.finalAlignment ||
-        (myEntry.roleId ? AllRoles[myEntry.roleId]?.alignment : undefined);
-      if (alignment === "good") {
-        blueTotal += 1;
-        if (r.winner === "good") blueWins += 1;
-      } else if (alignment === "evil") {
-        redTotal += 1;
-        if (r.winner === "evil") redWins += 1;
-      }
-    }
-
-    const total = redTotal + blueTotal;
-    const wins = redWins + blueWins;
-    return {
-      total,
-      wins,
-      winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
-      redTotal,
-      redWins,
-      redWinRate: redTotal > 0 ? Math.round((redWins / redTotal) * 100) : 0,
-      blueTotal,
-      blueWins,
-      blueWinRate: blueTotal > 0 ? Math.round((blueWins / blueTotal) * 100) : 0,
-    };
-  }, [townReplays, playerName, user?.displayName, user?.uid]);
+  const personalStats = useMemo(
+    () => computeMemberStats(townReplays, user?.uid, [playerName, user?.displayName]),
+    [townReplays, playerName, user?.displayName, user?.uid],
+  );
 
   if (!isOpen) return null;
 

@@ -1,5 +1,6 @@
 import { get, onValue, push, update } from "firebase/database";
 import { nref } from "./firebase";
+import { AllRoles } from "../data/roles";
 
 export type TownRole = "mayor" | "storyteller" | "villager";
 export type ApplicationStatus = "pending" | "approved" | "rejected";
@@ -623,6 +624,77 @@ export const createManualTownReplay = async (
     [`townReplays/${townId}/${replayId}`]: payload,
   });
   return replayId;
+};
+
+export interface MemberStats {
+  total: number;
+  wins: number;
+  winRate: number;
+  redTotal: number;
+  redWins: number;
+  redWinRate: number;
+  blueTotal: number;
+  blueWins: number;
+  blueWinRate: number;
+}
+
+export const findMemberEntryInReplay = (
+  replay: TownReplaySummary,
+  memberUid?: string,
+  fallbackNames: (string | null | undefined)[] = [],
+): TownReplayPlayerSummary | undefined => {
+  const nameSet = new Set(
+    fallbackNames
+      .map((n) => n?.trim().toLowerCase())
+      .filter((n): n is string => Boolean(n)),
+  );
+  return (replay.playersSummary || []).find((p) => {
+    if (memberUid && p.uid) {
+      return p.uid === memberUid;
+    }
+    return nameSet.has(p.name.trim().toLowerCase());
+  });
+};
+
+export const computeMemberStats = (
+  replays: TownReplaySummary[],
+  memberUid?: string,
+  fallbackNames: (string | null | undefined)[] = [],
+): MemberStats => {
+  let redTotal = 0;
+  let redWins = 0;
+  let blueTotal = 0;
+  let blueWins = 0;
+
+  for (const r of replays) {
+    if (r.winner !== "good" && r.winner !== "evil") continue;
+    const entry = findMemberEntryInReplay(r, memberUid, fallbackNames);
+    if (!entry) continue;
+    const alignment =
+      entry.finalAlignment ||
+      (entry.roleId ? AllRoles[entry.roleId]?.alignment : undefined);
+    if (alignment === "good") {
+      blueTotal += 1;
+      if (r.winner === "good") blueWins += 1;
+    } else if (alignment === "evil") {
+      redTotal += 1;
+      if (r.winner === "evil") redWins += 1;
+    }
+  }
+
+  const total = redTotal + blueTotal;
+  const wins = redWins + blueWins;
+  return {
+    total,
+    wins,
+    winRate: total > 0 ? Math.round((wins / total) * 100) : 0,
+    redTotal,
+    redWins,
+    redWinRate: redTotal > 0 ? Math.round((redWins / redTotal) * 100) : 0,
+    blueTotal,
+    blueWins,
+    blueWinRate: blueTotal > 0 ? Math.round((blueWins / blueTotal) * 100) : 0,
+  };
 };
 
 export const formatReplayDate = (ts?: number): string => {

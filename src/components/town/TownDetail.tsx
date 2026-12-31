@@ -5,8 +5,10 @@ import { loginWithGoogle } from "../../services/firebase";
 import {
   applyToTown,
   approveTownApplication,
+  computeMemberStats,
   createManualTownReplay,
   deleteTownReplay,
+  findMemberEntryInReplay,
   formatReplayDate,
   parseDateInputToTimestamp,
   PASSCODE_MAX_LENGTH,
@@ -94,6 +96,7 @@ export const TownDetailModal = ({
   const [isPasteImportOpen, setIsPasteImportOpen] = useState(false);
   const [pasteReportInput, setPasteReportInput] = useState("");
   const [manualDraft, setManualDraft] = useState<ParsedBattleReport | null>(null);
+  const [selectedMember, setSelectedMember] = useState<TownStoryteller | null>(null);
 
   usePageMeta({
     title: town ? `${town.name}｜ClockTown 小鎮戰績` : "小鎮戰績｜ClockTown 鐘樓鎮",
@@ -237,6 +240,18 @@ export const TownDetailModal = ({
     () => applications.filter((a) => a.status === "pending"),
     [applications],
   );
+
+  const selectedMemberStats = useMemo(() => {
+    if (!selectedMember) return null;
+    return computeMemberStats(replays, selectedMember.uid, [selectedMember.name]);
+  }, [replays, selectedMember]);
+
+  const selectedMemberRecentReplays = useMemo(() => {
+    if (!selectedMember) return [];
+    return replays
+      .filter((r) => Boolean(findMemberEntryInReplay(r, selectedMember.uid, [selectedMember.name])))
+      .slice(0, 5);
+  }, [replays, selectedMember]);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1065,7 +1080,14 @@ export const TownDetailModal = ({
             {(showStorytellers || showMembers) && (
               <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-white/90">小鎮成員</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base font-bold text-white/90">小鎮成員</h2>
+                    {isTownMember && (
+                      <span className="text-xs text-zinc-400">
+                        （點擊成員可查看個人戰績）
+                      </span>
+                    )}
+                  </div>
                   {(!showStorytellers || !showMembers) && isTownMember && (
                     <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] text-white/60">
                       部分身分僅小鎮成員可見
@@ -1076,13 +1098,29 @@ export const TownDetailModal = ({
                   {visibleMembers.map((st) => (
                     <div
                       key={st.uid}
-                      className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm"
+                      onClick={() => {
+                        if (isTownMember) setSelectedMember(st);
+                      }}
+                      role={isTownMember ? "button" : undefined}
+                      tabIndex={isTownMember ? 0 : undefined}
+                      onKeyDown={(e) => {
+                        if (isTownMember && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          setSelectedMember(st);
+                        }
+                      }}
+                      className={`flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm ${
+                        isTownMember
+                          ? "cursor-pointer transition-colors hover:border-amber-300/50 hover:bg-white/10"
+                          : ""
+                      }`}
                     >
                       <span className="font-medium text-white">{st.name}</span>
                       {canManageTown && st.role !== "mayor" ? (
                         <select
                           value={st.role}
                           disabled={isBusy}
+                          onClick={(e) => e.stopPropagation()}
                           onChange={(e) => {
                             const val = e.target.value;
                             if (val === "kick") {
@@ -1653,6 +1691,157 @@ export const TownDetailModal = ({
             setActionMsg({ type: "ok", text: "已補登戰報至小鎮。" });
           }}
         />
+      )}
+      {selectedMember && isTownMember && town && selectedMemberStats && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedMember(null);
+          }}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-200/30 bg-zinc-800/95 p-6 text-zinc-100 shadow-2xl space-y-4"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedMember(null)}
+              title="關閉"
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-zinc-700/80 text-sm text-zinc-200 hover:bg-zinc-600 transition-colors"
+            >
+              ✕
+            </button>
+
+            <div className="flex items-center gap-4 pr-10">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/60 bg-zinc-700 text-xl font-bold text-amber-200">
+                {(selectedMember.name || "成").slice(0, 1).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-lg font-bold text-amber-200">
+                    {selectedMember.name}
+                  </span>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                      selectedMember.role === "mayor"
+                        ? "bg-amber-500/25 text-amber-200"
+                        : selectedMember.role === "storyteller"
+                          ? "bg-indigo-500/25 text-indigo-200"
+                          : "bg-emerald-500/25 text-emerald-200"
+                    }`}
+                  >
+                    {selectedMember.role === "mayor"
+                      ? "鎮長"
+                      : selectedMember.role === "storyteller"
+                        ? "說書人"
+                        : "鎮民"}
+                  </span>
+                </div>
+                <div className="text-xs text-zinc-400">
+                  所屬小鎮：{town.name}
+                  {selectedMember.joinedAt ? ` • 加入於 ${formatReplayDate(selectedMember.joinedAt)}` : ""}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-white/15 bg-zinc-900/60 p-3 space-y-2 text-xs">
+              <div className="font-bold text-zinc-200">小鎮戰績統計</div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded bg-zinc-800/80 p-2">
+                  <div className="text-zinc-400">總場次</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">{selectedMemberStats.total}</div>
+                </div>
+                <div className="rounded bg-zinc-800/80 p-2">
+                  <div className="text-zinc-400">總勝場</div>
+                  <div className="mt-0.5 text-sm font-bold text-white">{selectedMemberStats.wins}</div>
+                </div>
+                <div className="rounded bg-zinc-800/80 p-2">
+                  <div className="text-zinc-400">總勝率</div>
+                  <div className="mt-0.5 text-sm font-bold text-amber-300">{selectedMemberStats.winRate}%</div>
+                </div>
+                <div className="rounded bg-red-950/40 p-2 border border-red-400/15">
+                  <div className="text-red-300/80">紅方總場次</div>
+                  <div className="mt-0.5 text-sm font-bold text-red-200">{selectedMemberStats.redTotal}</div>
+                </div>
+                <div className="rounded bg-red-950/40 p-2 border border-red-400/15">
+                  <div className="text-red-300/80">紅方總勝場</div>
+                  <div className="mt-0.5 text-sm font-bold text-red-200">{selectedMemberStats.redWins}</div>
+                </div>
+                <div className="rounded bg-red-950/40 p-2 border border-red-400/15">
+                  <div className="text-red-300/80">紅方總勝率</div>
+                  <div className="mt-0.5 text-sm font-bold text-red-200">{selectedMemberStats.redWinRate}%</div>
+                </div>
+                <div className="rounded bg-blue-950/40 p-2 border border-blue-400/15">
+                  <div className="text-blue-300/80">藍方總場次</div>
+                  <div className="mt-0.5 text-sm font-bold text-blue-200">{selectedMemberStats.blueTotal}</div>
+                </div>
+                <div className="rounded bg-blue-950/40 p-2 border border-blue-400/15">
+                  <div className="text-blue-300/80">藍方總勝場</div>
+                  <div className="mt-0.5 text-sm font-bold text-blue-200">{selectedMemberStats.blueWins}</div>
+                </div>
+                <div className="rounded bg-blue-950/40 p-2 border border-blue-400/15">
+                  <div className="text-blue-300/80">藍方總勝率</div>
+                  <div className="mt-0.5 text-sm font-bold text-blue-200">{selectedMemberStats.blueWinRate}%</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="font-bold text-zinc-200">近期參與對局</div>
+              {selectedMemberRecentReplays.length === 0 ? (
+                <div className="rounded-lg border border-white/10 bg-black/30 p-3 text-center text-zinc-400">
+                  尚無參與的已結算對局紀錄
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {selectedMemberRecentReplays.map((r) => {
+                    const entry = findMemberEntryInReplay(r, selectedMember.uid, [selectedMember.name]);
+                    const alignment =
+                      entry?.finalAlignment ||
+                      (entry?.roleId ? AllRoles[entry.roleId]?.alignment : undefined);
+                    const isGood = alignment !== "evil";
+                    const roleLabel = entry?.roleId
+                      ? AllRoles[entry.roleId]?.name || entry.roleId
+                      : entry?.customRoleName || "未指定";
+                    return (
+                      <button
+                        key={r.replayId}
+                        type="button"
+                        onClick={() => {
+                          setSelectedMember(null);
+                          setViewingReplay(r);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/35 px-3 py-2 text-left hover:border-amber-300/40 hover:bg-black/55 transition-colors"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-bold text-white">{r.title}</div>
+                          <div className="text-[11px] text-zinc-400">
+                            {formatReplayDate(r.endedAt || r.createdAt)} •{" "}
+                            <span className={isGood ? "text-blue-300" : "text-red-400"}>
+                              {roleLabel}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-bold ${
+                            r.winner === "good"
+                              ? "bg-blue-500/25 text-blue-200"
+                              : r.winner === "evil"
+                                ? "bg-red-800/40 text-red-200"
+                                : "bg-white/10 text-white/60"
+                          }`}
+                        >
+                          {r.winner === "good" ? "善勝" : r.winner === "evil" ? "邪勝" : "未定"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
