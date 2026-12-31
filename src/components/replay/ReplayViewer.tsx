@@ -119,7 +119,7 @@ export const ReplayViewer: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col relative overflow-hidden font-sans">
+    <div className="min-h-screen lg:h-screen bg-zinc-950 text-zinc-100 flex flex-col relative lg:overflow-hidden font-sans">
       <div
         className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-35 pointer-events-none"
         style={{ backgroundImage: "url('/BackgroundRoom.jpg')" }}
@@ -162,9 +162,9 @@ export const ReplayViewer: React.FC = () => {
       </header>
 
       {/* Main Body */}
-      <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0 overflow-hidden">
+      <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0 lg:overflow-hidden">
         {/* Left/Center: Circular Board */}
-        <div className="lg:col-span-8 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl relative p-4">
+        <div className="lg:col-span-8 min-h-0 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl relative p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2 z-20">
             <div className="flex items-center gap-2 bg-zinc-900/90 border border-white/20 px-3.5 py-1.5 rounded-lg">
               <span
@@ -370,7 +370,7 @@ export const ReplayViewer: React.FC = () => {
         </div>
 
         {/* Right: Chronological Event Log Stream */}
-        <div className="lg:col-span-4 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl">
+        <div className="lg:col-span-4 min-h-0 max-h-[55vh] lg:max-h-none flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl">
           <div className="p-5 bg-zinc-900/80 border-b border-white/15 shrink-0 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-600/80 text-white uppercase tracking-wider">
