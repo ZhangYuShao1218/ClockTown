@@ -26,6 +26,15 @@ export const ReplayViewer: React.FC = () => {
   const [replay, setReplay] = useState<GameReplay | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 640,
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobileViewport(window.innerWidth < 640);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -89,12 +98,13 @@ export const ReplayViewer: React.FC = () => {
 
   const getSeatConfig = () => {
     const count = totalSeats;
-    if (count <= 6) return { size: 136, radius: 39 };
-    if (count <= 8) return { size: 126, radius: 40.5 };
-    if (count <= 10) return { size: 116, radius: 42 };
-    if (count <= 12) return { size: 106, radius: 43 };
-    if (count <= 14) return { size: 96, radius: 44 };
-    return { size: 86, radius: 45 };
+    const scale = isMobileViewport ? 0.62 : 1;
+    if (count <= 6) return { size: Math.round(136 * scale), radius: 39 };
+    if (count <= 8) return { size: Math.round(126 * scale), radius: 40.5 };
+    if (count <= 10) return { size: Math.round(116 * scale), radius: 42 };
+    if (count <= 12) return { size: Math.round(106 * scale), radius: 43 };
+    if (count <= 14) return { size: Math.round(96 * scale), radius: 44 };
+    return { size: Math.round(86 * scale), radius: 45 };
   };
 
   const getSeatStyle = (seatIndex: number) => {
@@ -127,7 +137,7 @@ export const ReplayViewer: React.FC = () => {
       <div className="absolute inset-0 z-0 bg-black/80" />
 
       {/* Top Header */}
-      <header className="relative z-10 bg-zinc-900/95 border-b border-amber-200/25 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+      <header className="relative z-10 bg-zinc-900/95 border-b border-amber-200/25 px-3.5 sm:px-5 py-3 sm:py-3.5 flex flex-wrap items-center justify-between gap-3 sm:gap-4 shadow-xl">
         <div className="flex flex-wrap items-center gap-4">
           <button
             onClick={() => navigate(replay.townId ? `/town/${replay.townId}` : '/')}
@@ -162,9 +172,9 @@ export const ReplayViewer: React.FC = () => {
       </header>
 
       {/* Main Body */}
-      <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0 lg:overflow-hidden">
+      <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-2.5 sm:p-4 min-h-0 lg:overflow-hidden">
         {/* Left/Center: Circular Board */}
-        <div className="lg:col-span-8 min-h-0 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl relative p-4">
+        <div className="lg:col-span-8 min-h-0 flex flex-col bg-zinc-800/90 border border-amber-200/25 rounded-2xl overflow-hidden shadow-2xl relative p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2 z-20">
             <div className="flex items-center gap-2 bg-zinc-900/90 border border-white/20 px-3.5 py-1.5 rounded-lg">
               <span
@@ -193,7 +203,7 @@ export const ReplayViewer: React.FC = () => {
           </div>
 
           {/* Board Arena */}
-          <div className="flex-1 flex items-center justify-center relative min-h-[440px]">
+          <div className="flex-1 flex items-center justify-center relative min-h-[340px] sm:min-h-[440px]">
             <div className="relative w-full h-full max-w-[70vh] max-h-[70vh] aspect-square flex items-center justify-center">
               {seats.map((seatIndex) => {
                 const style = getSeatStyle(seatIndex);

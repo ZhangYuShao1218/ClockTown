@@ -64,11 +64,11 @@ export const UserInfoModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2.5 sm:p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md rounded-2xl border border-amber-200/30 bg-zinc-800/95 p-6 text-zinc-100 shadow-2xl space-y-4"
+        className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-amber-200/30 bg-zinc-800/95 p-4 sm:p-6 text-zinc-100 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 右上角：編輯（左，若可用）與圓形關閉（右） */}
