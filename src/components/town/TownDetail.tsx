@@ -48,6 +48,82 @@ import { TownReplayEditorModal } from "./TownReplayEditorModal";
 
 const unlockStorageKey = (townId: string) => `botc_town_unlocked_${townId}`;
 
+const isLocalhostEnv =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+const MOCK_LOCAL_VILLAGERS: TownStoryteller[] = [
+  { uid: "mock-v1", name: "測試鎮民甲", email: "v1@local.test", role: "villager", joinedAt: 1700000001000 },
+  { uid: "mock-v2", name: "測試鎮民乙", email: "v2@local.test", role: "villager", joinedAt: 1700000002000 },
+  { uid: "mock-v3", name: "測試鎮民丙", email: "v3@local.test", role: "villager", joinedAt: 1700000003000 },
+  { uid: "mock-v4", name: "測試鎮民丁", email: "v4@local.test", role: "villager", joinedAt: 1700000004000 },
+  { uid: "mock-v5", name: "測試鎮民戊", email: "v5@local.test", role: "villager", joinedAt: 1700000005000 },
+];
+
+const getMockLocalReplays = (townId: string): TownReplaySummary[] => [
+  {
+    replayId: "mock-r1",
+    roomId: "mock-room-1",
+    townId,
+    title: "測試場一：災禍降臨",
+    scriptId: "trouble_brewing",
+    scriptName: "暗流湧動",
+    winner: "good",
+    playerCount: 7,
+    storytellerUid: "mock-st",
+    storytellerName: "測試說書人",
+    note: "本地測試戰報",
+    tags: ["測試"],
+    createdAt: 1735500000000,
+    endedAt: 1735500000000,
+    hasReplay: false,
+    playersSummary: [
+      { seat: 1, uid: "mock-v1", name: "測試鎮民甲", roleId: "washerwoman", finalAlignment: "good", isTownMember: true },
+      { seat: 2, uid: "mock-v2", name: "測試鎮民乙", roleId: "empath", finalAlignment: "good", isTownMember: true },
+      { seat: 3, uid: "mock-v3", name: "測試鎮民丙", roleId: "imp", finalAlignment: "evil", isTownMember: true },
+    ],
+  },
+  {
+    replayId: "mock-r2",
+    roomId: "mock-room-2",
+    townId,
+    title: "測試場二：暗夜迷霧",
+    scriptId: "sects_and_violets",
+    scriptName: "夢殞春宵",
+    winner: "evil",
+    playerCount: 9,
+    storytellerUid: "mock-st",
+    storytellerName: "測試說書人",
+    tags: ["測試", "進階"],
+    createdAt: 1735400000000,
+    endedAt: 1735400000000,
+    hasReplay: false,
+    playersSummary: [
+      { seat: 1, uid: "mock-v4", name: "測試鎮民丁", roleId: "clockmaker", finalAlignment: "good", isTownMember: true },
+      { seat: 2, uid: "mock-v5", name: "測試鎮民戊", roleId: "fang_gu", finalAlignment: "evil", isTownMember: true },
+    ],
+  },
+  {
+    replayId: "mock-r3",
+    roomId: "mock-room-3",
+    townId,
+    title: "測試場三：血月之夜",
+    scriptId: "bad_moon_rising",
+    scriptName: "黯月初升",
+    winner: "good",
+    playerCount: 8,
+    storytellerUid: "mock-st",
+    storytellerName: "測試說書人",
+    createdAt: 1735300000000,
+    endedAt: 1735300000000,
+    hasReplay: false,
+    playersSummary: [
+      { seat: 1, uid: "mock-v1", name: "測試鎮民甲", roleId: "grandmother", finalAlignment: "good", isTownMember: true },
+      { seat: 2, uid: "mock-v3", name: "測試鎮民丙", roleId: "pukka", finalAlignment: "evil", isTownMember: true },
+    ],
+  },
+];
+
 export interface TownDetailModalProps {
   townId: string;
   onClose: () => void;
@@ -104,6 +180,10 @@ export const TownDetailModal = ({
   const [mayorRenameTargetUid, setMayorRenameTargetUid] = useState("");
   const [mayorRenameInput, setMayorRenameInput] = useState("");
   const [mayorSyncReplays, setMayorSyncReplays] = useState(true);
+  const [activeSectionTab, setActiveSectionTab] = useState<"replays" | "members">("replays");
+  const [memberListSearch, setMemberListSearch] = useState("");
+  const [memberRoleFilter, setMemberRoleFilter] = useState<"all" | "staff" | "villager">("all");
+  const [expandedReplayPlayers, setExpandedReplayPlayers] = useState<Record<string, boolean>>({});
 
   usePageMeta({
     title: town ? `${town.name}｜ClockTown 小鎮戰績` : "小鎮戰績｜ClockTown 鐘樓鎮",
@@ -122,8 +202,25 @@ export const TownDetailModal = ({
         setEditTownDesc(t.description || "");
       }
     });
-    const unsubSt = subscribeTownStorytellers(townId, setStorytellers);
-    const unsubReplays = subscribeTownReplays(townId, setReplays);
+    const unsubSt = subscribeTownStorytellers(townId, (list) => {
+      if (!isLocalhostEnv) {
+        setStorytellers(list);
+        return;
+      }
+      const existingUids = new Set(list.map((m) => m.uid));
+      setStorytellers([...list, ...MOCK_LOCAL_VILLAGERS.filter((m) => !existingUids.has(m.uid))]);
+    });
+    const unsubReplays = subscribeTownReplays(townId, (list) => {
+      if (!isLocalhostEnv) {
+        setReplays(list);
+        return;
+      }
+      const existingIds = new Set(list.map((r) => r.replayId));
+      setReplays([
+        ...list,
+        ...getMockLocalReplays(townId).filter((r) => !existingIds.has(r.replayId)),
+      ]);
+    });
     return () => {
       unsubTown();
       unsubSt();
@@ -208,6 +305,20 @@ export const TownDetailModal = ({
       return showMembers;
     });
   }, [storytellers, showStorytellers, showMembers]);
+
+  const filteredVisibleMembers = useMemo(() => {
+    const q = memberListSearch.trim().toLowerCase();
+    const roleRank = (role: TownStoryteller["role"]) =>
+      role === "mayor" ? 0 : role === "storyteller" ? 1 : 2;
+    return visibleMembers
+      .filter((m) => {
+        if (memberRoleFilter === "staff" && m.role === "villager") return false;
+        if (memberRoleFilter === "villager" && m.role !== "villager") return false;
+        if (q && !m.name.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => roleRank(a.role) - roleRank(b.role));
+  }, [visibleMembers, memberListSearch, memberRoleFilter]);
 
   const storytellerCount = useMemo(
     () => storytellers.filter((m) => m.role === "mayor" || m.role === "storyteller").length,
@@ -764,11 +875,11 @@ export const TownDetailModal = ({
                 <div className="min-w-0">
                   <h2 className="text-base font-bold text-white">我的城鎮檔案</h2>
                   <p className="truncate text-xs text-zinc-400">
-                    城鎮暱稱：{myTownProfile.name}（不影響遊戲內名字）
+                    城鎮暱稱：{myTownProfile.name}
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 text-xs font-bold text-amber-200/80">
+              <span className="shrink-0 whitespace-nowrap text-xs font-bold text-amber-200/80">
                 {isMyTownProfileOpen ? "▲ 收起" : "▼ 編輯"}
               </span>
             </button>
@@ -1317,12 +1428,40 @@ export const TownDetailModal = ({
               </div>
             )}
 
-            {/* Members List */}
+            {/* Section Tabs: Replays vs Members */}
             {(showStorytellers || showMembers) && (
+              <div className="flex items-center gap-2 border-b border-white/15 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveSectionTab("replays")}
+                  className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                    activeSectionTab === "replays"
+                      ? "bg-amber-600/90 text-white shadow"
+                      : "bg-zinc-900/70 text-zinc-300 hover:bg-white/10"
+                  }`}
+                >
+                  小鎮戰報 ({replays.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveSectionTab("members")}
+                  className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                    activeSectionTab === "members"
+                      ? "bg-amber-600/90 text-white shadow"
+                      : "bg-zinc-900/70 text-zinc-300 hover:bg-white/10"
+                  }`}
+                >
+                  小鎮成員 ({visibleMembers.length})
+                </button>
+              </div>
+            )}
+
+            {/* Members List Tab */}
+            {(showStorytellers || showMembers) && activeSectionTab === "members" && (
               <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-4 sm:p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-white/90">小鎮成員</h2>
+                    <h2 className="text-base sm:text-lg font-bold text-white/90">小鎮成員</h2>
                     {isTownMember && (
                       <span className="text-xs text-zinc-400">
                         （點擊成員可查看個人戰績）
@@ -1335,108 +1474,168 @@ export const TownDetailModal = ({
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {visibleMembers.map((st) => (
-                    <div
-                      key={st.uid}
-                      onClick={() => {
-                        if (isTownMember) {
-                          setSelectedMember(st);
-                        }
-                      }}
-                      role={isTownMember ? "button" : undefined}
-                      tabIndex={isTownMember ? 0 : undefined}
-                      onKeyDown={(e) => {
-                        if (isTownMember && (e.key === "Enter" || e.key === " ")) {
-                          e.preventDefault();
-                          setSelectedMember(st);
-                        }
-                      }}
-                      className={`flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm ${
-                        isTownMember
-                          ? "cursor-pointer transition-colors hover:border-amber-300/50 hover:bg-white/10"
-                          : ""
-                      }`}
-                    >
-                      {st.avatarUrl && (
-                        <img
-                          src={st.avatarUrl}
-                          alt={st.name}
-                          className="h-5 w-5 rounded-full object-cover border border-amber-300/40"
-                        />
-                      )}
-                      <span className="font-medium text-white">{st.name}</span>
-                      {canManageTown && st.role !== "mayor" ? (
-                        <select
-                          value={st.role}
-                          disabled={isBusy}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === "kick") {
-                              handleRemoveStoryteller(st);
-                            } else {
-                              handleChangeMemberRole(
-                                st,
-                                val as "storyteller" | "villager",
-                              );
-                            }
-                          }}
-                          className="rounded border border-white/20 bg-zinc-900 px-1.5 py-0.5 text-[11px] font-bold text-white"
-                        >
-                          <option value="villager">鎮民</option>
-                          <option value="storyteller">說書人</option>
-                          <option value="kick" className="text-red-300">
-                            驅除
-                          </option>
-                        </select>
-                      ) : (
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            st.role === "mayor"
-                              ? "bg-amber-500/25 text-amber-200"
-                              : st.role === "storyteller"
-                                ? "bg-indigo-500/25 text-indigo-200"
-                                : "bg-emerald-500/25 text-emerald-200"
-                          }`}
-                        >
-                          {st.role === "mayor"
-                            ? "鎮長"
-                            : st.role === "storyteller"
-                              ? "說書人"
-                              : "鎮民"}
-                        </span>
-                      )}
-                    </div>
-                  ))}
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={memberListSearch}
+                    onChange={(e) => setMemberListSearch(e.target.value)}
+                    placeholder="搜尋成員名稱..."
+                    className="w-full sm:flex-1 rounded-md border border-white/15 bg-black/60 px-3 py-1.5 text-xs text-white placeholder:text-white/30"
+                  />
+                  <div className="grid grid-cols-3 sm:flex gap-1.5">
+                    {(
+                      [
+                        { id: "all", label: "全部" },
+                        { id: "staff", label: "鎮長/說書人" },
+                        { id: "villager", label: "鎮民" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setMemberRoleFilter(opt.id)}
+                        className={`rounded-md border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+                          memberRoleFilter === opt.id
+                            ? "border-amber-400/60 bg-amber-950/60 text-amber-200"
+                            : "border-white/15 bg-black/40 text-zinc-300 hover:bg-white/10"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                {filteredVisibleMembers.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-white/15 bg-black/30 p-6 text-center text-xs text-zinc-400">
+                    沒有符合條件的小鎮成員。
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {filteredVisibleMembers.map((st) => (
+                      <div
+                        key={st.uid}
+                        onClick={() => {
+                          if (isTownMember) {
+                            setSelectedMember(st);
+                          }
+                        }}
+                        role={isTownMember ? "button" : undefined}
+                        tabIndex={isTownMember ? 0 : undefined}
+                        onKeyDown={(e) => {
+                          if (isTownMember && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault();
+                            setSelectedMember(st);
+                          }
+                        }}
+                        className={`flex items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm ${
+                          isTownMember
+                            ? "cursor-pointer transition-colors hover:border-amber-300/50 hover:bg-white/10"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          {st.avatarUrl ? (
+                            <img
+                              src={st.avatarUrl}
+                              alt={st.name}
+                              className="h-6 w-6 shrink-0 rounded-full object-cover border border-amber-300/40"
+                            />
+                          ) : (
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[11px] font-bold text-amber-200/80 border border-white/15">
+                              {(st.name || "成").slice(0, 1).toUpperCase()}
+                            </div>
+                          )}
+                          <span className="truncate font-medium text-white">{st.name}</span>
+                        </div>
+                        {canManageTown && st.role !== "mayor" ? (
+                          <select
+                            value={st.role}
+                            disabled={isBusy}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === "kick") {
+                                handleRemoveStoryteller(st);
+                              } else {
+                                handleChangeMemberRole(
+                                  st,
+                                  val as "storyteller" | "villager",
+                                );
+                              }
+                            }}
+                            className="shrink-0 rounded border border-white/20 bg-zinc-900 px-1.5 py-0.5 text-[11px] font-bold text-white"
+                          >
+                            <option value="villager">鎮民</option>
+                            <option value="storyteller">說書人</option>
+                            <option value="kick" className="text-red-300">
+                              驅除
+                            </option>
+                          </select>
+                        ) : (
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              st.role === "mayor"
+                                ? "bg-amber-500/25 text-amber-200"
+                                : st.role === "storyteller"
+                                  ? "bg-indigo-500/25 text-indigo-200"
+                                  : "bg-emerald-500/25 text-emerald-200"
+                            }`}
+                          >
+                            {st.role === "mayor"
+                              ? "鎮長"
+                              : st.role === "storyteller"
+                                ? "說書人"
+                                : "鎮民"}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
             {/* Replays & Match History */}
+            {(!(showStorytellers || showMembers) || activeSectionTab === "replays") && (
             <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
-                <h2 className="text-lg font-bold text-white">
-                  小鎮戰報
-                  {tagFilter !== "all" && (
-                    <span className="ml-2 text-xs font-normal text-indigo-300">
-                      （標籤：#{tagFilter}）
-                    </span>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-white">
+                    小鎮戰報
+                    {tagFilter !== "all" && (
+                      <span className="ml-2 text-xs font-normal text-indigo-300">
+                        （標籤：#{tagFilter}）
+                      </span>
+                    )}
+                  </h2>
+                  {canRecordManualReplay && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPasteReportInput("");
+                        setIsPasteImportOpen(true);
+                      }}
+                      className="shrink-0 whitespace-nowrap rounded-md border border-amber-400/50 bg-amber-950/60 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/70 transition-colors"
+                    >
+                      + 補登戰報
+                    </button>
                   )}
-                </h2>
-                <div className="flex flex-wrap items-center gap-2">
+                </div>
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2">
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜尋標題、劇本、標籤或玩家..."
-                    className="w-full sm:w-auto rounded-md border border-white/15 bg-black/60 px-3 py-1.5 text-xs text-white placeholder:text-white/30"
+                    className="col-span-2 sm:w-64 rounded-md border border-white/15 bg-black/60 px-3 py-1.5 text-xs text-white placeholder:text-white/30"
                   />
                   {allAvailableTags.length > 0 && (
                     <select
                       value={tagFilter}
                       onChange={(e) => setTagFilter(e.target.value)}
-                      className="rounded-md border border-white/15 bg-black/80 px-2.5 py-1.5 text-xs text-white"
+                      className="w-full sm:w-auto rounded-md border border-white/15 bg-black/80 px-2.5 py-1.5 text-xs text-white"
                     >
                       <option value="all">全部標籤</option>
                       {allAvailableTags.map((tag) => (
@@ -1449,24 +1648,12 @@ export const TownDetailModal = ({
                   <select
                     value={winnerFilter}
                     onChange={(e) => setWinnerFilter(e.target.value as "all" | "good" | "evil")}
-                    className="rounded-md border border-white/15 bg-black/80 px-2.5 py-1.5 text-xs text-white"
+                    className={`${allAvailableTags.length > 0 ? "" : "col-span-2"} w-full sm:w-auto rounded-md border border-white/15 bg-black/80 px-2.5 py-1.5 text-xs text-white`}
                   >
                     <option value="all">全部勝方</option>
                     <option value="good">正義勝利</option>
                     <option value="evil">邪惡勝利</option>
                   </select>
-                  {canRecordManualReplay && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPasteReportInput("");
-                        setIsPasteImportOpen(true);
-                      }}
-                      className="rounded-md border border-amber-400/50 bg-amber-950/60 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-900/70 transition-colors"
-                    >
-                      + 補登戰報
-                    </button>
-                  )}
                 </div>
               </div>
 
@@ -1479,14 +1666,15 @@ export const TownDetailModal = ({
                   {filteredReplays.map((r) => {
                     const canEditThisReplay =
                       canManageTown || (isGoogleUser && user?.uid === r.storytellerUid);
+                    const isPlayersExpanded = Boolean(expandedReplayPlayers[r.replayId]);
                     return (
                     <div
                       key={r.replayId}
                       onClick={() => setViewingReplay(r)}
                       className="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-3.5 sm:p-4 transition-colors hover:bg-white/10 hover:border-amber-300/35"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-base font-bold text-white">{r.title}</span>
                             {r.winner === "good" && (
@@ -1518,59 +1706,81 @@ export const TownDetailModal = ({
                               </button>
                             ))}
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/55">
-                            <span>劇本：{r.scriptName || r.scriptId || "自訂/未知"}</span>
-                            <span>•</span>
-                            <span>說書人：{r.storytellerName}</span>
-                            <span>•</span>
+                          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-x-2.5 gap-y-1 text-xs text-white/60">
+                            <span className="truncate">劇本：{r.scriptName || r.scriptId || "自訂/未知"}</span>
+                            <span className="hidden sm:inline">•</span>
+                            <span className="truncate">說書人：{r.storytellerName}</span>
+                            <span className="hidden sm:inline">•</span>
                             <span>人數：{r.playerCount} 人</span>
-                            <span>•</span>
+                            <span className="hidden sm:inline">•</span>
                             <span>日期：{formatReplayDate(r.endedAt || r.createdAt)}</span>
                           </div>
                           {r.note && (
-                            <p className="mt-1 text-xs text-amber-200/80">備註：{r.note}</p>
+                            <p className="text-xs text-amber-200/80 line-clamp-2 sm:line-clamp-none">備註：{r.note}</p>
                           )}
                         </div>
 
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex w-full sm:w-auto shrink-0 items-center justify-end gap-2 whitespace-nowrap"
+                          className="flex w-full sm:w-auto shrink-0 items-center justify-between sm:justify-end gap-2 whitespace-nowrap pt-1 sm:pt-0"
                         >
-                          {r.hasReplay === false ? (
-                            <span className="rounded-md border border-white/15 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-white/45">
-                              不支援復盤
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => navigate(`/replay/${r.replayId}`)}
-                              className="rounded-md bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
-                            >
-                              復盤
-                            </button>
-                          )}
-                          {canEditThisReplay && (
+                          {r.playersSummary && r.playersSummary.length > 0 ? (
                             <button
                               type="button"
-                              onClick={() => setEditingReplay(r)}
-                              className="rounded-md border border-indigo-400/40 bg-indigo-950/50 px-2.5 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-900/60"
+                              onClick={() =>
+                                setExpandedReplayPlayers((prev) => ({
+                                  ...prev,
+                                  [r.replayId]: !prev[r.replayId],
+                                }))
+                              }
+                              className="sm:hidden rounded-md border border-white/15 bg-black/40 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 hover:bg-white/10"
                             >
-                              編輯
+                              參與玩家 ({r.playersSummary.length}) {isPlayersExpanded ? "▲" : "▼"}
                             </button>
+                          ) : (
+                            <span className="sm:hidden" />
                           )}
-                          {canEditThisReplay && (
-                            <button
-                              onClick={() => handleDeleteReplay(r)}
-                              disabled={isBusy}
-                              className="rounded-md border border-red-500/30 bg-red-950/50 px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-900/60"
-                            >
-                              刪除
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {r.hasReplay === false ? (
+                              <span className="rounded-md border border-white/15 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-white/45">
+                                不支援復盤
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => navigate(`/replay/${r.replayId}`)}
+                                className="rounded-md bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition-colors"
+                              >
+                                復盤
+                              </button>
+                            )}
+                            {canEditThisReplay && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingReplay(r)}
+                                className="rounded-md border border-indigo-400/40 bg-indigo-950/50 px-2.5 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-900/60"
+                              >
+                                編輯
+                              </button>
+                            )}
+                            {canEditThisReplay && (
+                              <button
+                                onClick={() => handleDeleteReplay(r)}
+                                disabled={isBusy}
+                                className="rounded-md border border-red-500/30 bg-red-950/50 px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-900/60"
+                              >
+                                刪除
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
 
                       {r.playersSummary && r.playersSummary.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/10 pt-2.5">
+                        <div
+                          className={`${
+                            isPlayersExpanded ? "flex" : "hidden sm:flex"
+                          } mt-2.5 sm:mt-3 flex-wrap gap-1.5 border-t border-white/10 pt-2.5`}
+                        >
                           {r.playersSummary.map((p, idx) => {
                             const roleName =
                               p.customRoleName ||
@@ -1603,6 +1813,7 @@ export const TownDetailModal = ({
                 </div>
               )}
             </div>
+            )}
           </div>
         )}
       </div>
