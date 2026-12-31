@@ -256,31 +256,50 @@ export const TownReplayEditorModal = ({
 
               {hasTownContext && (
                 <>
-                  {seatSummaries.length > 0 && (
+                  {(seatSummaries.length > 0 || mode === "manual_create" || mode === "edit_existing") && (
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <label className="block text-sm font-bold text-amber-200/90">
-                          玩家座位紀錄
-                        </label>
-                        {mode === "manual_create" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSeatSummaries((prev) => [
-                                ...prev,
-                                {
-                                  seat: prev.length + 1,
-                                  name: `${prev.length + 1}號玩家`,
-                                  finalAlignment: "good",
-                                  isTownMember: false,
-                                },
-                              ])
-                            }
-                            className="rounded border border-amber-400/40 bg-amber-950/50 px-2.5 py-0.5 text-xs font-bold text-amber-200 hover:bg-amber-900/60"
-                          >
-                            + 新增座位
-                          </button>
-                        )}
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <label className="block text-sm font-bold text-amber-200/90">
+                            玩家座位紀錄
+                          </label>
+                          <span className="text-xs text-zinc-400">
+                            （{seatSummaries.length} 人）
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={seatSummaries.length <= 1}
+                              onClick={() =>
+                                setSeatSummaries((prev) =>
+                                  prev.length > 1 ? prev.slice(0, -1) : prev,
+                                )
+                              }
+                              title="減少一個座位"
+                              className="flex h-6 w-6 items-center justify-center rounded border border-white/20 bg-zinc-800 text-xs font-bold text-zinc-200 hover:bg-zinc-700 disabled:opacity-35"
+                            >
+                              -
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSeatSummaries((prev) => [
+                                  ...prev,
+                                  {
+                                    seat: prev.length + 1,
+                                    name: "",
+                                    finalAlignment: "good",
+                                    isTownMember: false,
+                                  },
+                                ])
+                              }
+                              title="增加一個座位"
+                              className="flex h-6 w-6 items-center justify-center rounded border border-amber-400/40 bg-amber-950/50 text-xs font-bold text-amber-200 hover:bg-amber-900/60"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
                       </div>
                       <div className="max-h-60 overflow-y-auto rounded-lg border border-white/15 bg-black/40 p-3 space-y-2">
                         <div className="grid grid-cols-[44px_minmax(130px,1fr)_minmax(140px,1fr)_80px_92px] items-center gap-2 border-b border-white/10 pb-2 text-xs font-bold text-zinc-300">

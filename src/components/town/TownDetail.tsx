@@ -1629,7 +1629,12 @@ export const TownDetailModal = ({
                   setIsPasteImportOpen(false);
                   setManualDraft({
                     title: "歷史戰報",
-                    playersSummary: [],
+                    playersSummary: Array.from({ length: 7 }, (_, i) => ({
+                      seat: i + 1,
+                      name: "",
+                      finalAlignment: "good" as const,
+                      isTownMember: false,
+                    })),
                     battleReportText: "",
                   });
                 }}
