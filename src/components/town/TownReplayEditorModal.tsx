@@ -24,6 +24,7 @@ export interface TownReplayEditorSubmitData {
   playersSummary: TownReplayPlayerSummary[];
   scriptOverride?: { scriptId?: string; scriptName?: string };
   playedDate: string;
+  storytellerOverride?: { uid: string; name: string };
 }
 
 export interface TownReplayEditorModalProps {
@@ -32,6 +33,8 @@ export interface TownReplayEditorModalProps {
   mode: "save_and_replay" | "edit_existing" | "manual_create";
   townId?: string | null;
   storytellerUid?: string;
+  initialStorytellerUid?: string;
+  initialStorytellerName?: string;
   initialTitle: string;
   initialPlayedDate?: string;
   initialWinner: "good" | "evil" | null;
@@ -59,6 +62,8 @@ export const TownReplayEditorModal = ({
   mode,
   townId,
   storytellerUid,
+  initialStorytellerUid,
+  initialStorytellerName,
   initialTitle,
   initialPlayedDate,
   initialWinner,
@@ -79,6 +84,9 @@ export const TownReplayEditorModal = ({
   const [selectedTags, setSelectedTags] = useState<string[]>(initialTags);
   const [seatSummaries, setSeatSummaries] = useState<TownReplayPlayerSummary[]>(initialSeats);
   const [selectedScript, setSelectedScript] = useState<Script | undefined>(initialScript);
+  const [selectedStorytellerUid, setSelectedStorytellerUid] = useState(
+    initialStorytellerUid || storytellerUid || "",
+  );
 
   const [townObj, setTownObj] = useState<Town | null>(null);
   const [townAvailableTags, setTownAvailableTags] = useState<string[]>([]);
@@ -103,6 +111,7 @@ export const TownReplayEditorModal = ({
       setSelectedTags(initialTags);
       setSeatSummaries(initialSeats);
       setSelectedScript(initialScript);
+      setSelectedStorytellerUid(initialStorytellerUid || storytellerUid || "");
       setIsAddingTownTag(false);
       setCustomTagInput("");
       setIsEditingBattleReport(false);
@@ -121,6 +130,8 @@ export const TownReplayEditorModal = ({
     initialTags,
     initialSeats,
     initialScript,
+    initialStorytellerUid,
+    storytellerUid,
   ]);
 
   useEffect(() => {
@@ -149,6 +160,9 @@ export const TownReplayEditorModal = ({
     townObj && storytellerUid && townObj.mayorUid === storytellerUid,
   );
   const hasTownContext = Boolean(townId && (storytellerUid || mode === "edit_existing"));
+  const townStorytellerCandidates = townMembersList.filter(
+    (m) => m.role === "mayor" || m.role === "storyteller",
+  );
 
   const submitButtonLabel =
     mode === "edit_existing"
@@ -212,6 +226,32 @@ export const TownReplayEditorModal = ({
                   </button>
                 </div>
               </div>
+
+              {hasTownContext && isTownMayor && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-bold text-amber-200/90">
+                    本場說書人（僅鎮長可指定本鎮說書人）
+                  </label>
+                  <select
+                    value={selectedStorytellerUid}
+                    onChange={(e) => setSelectedStorytellerUid(e.target.value)}
+                    className="w-full rounded-md border border-white/20 bg-zinc-900 px-3 py-2 text-sm text-white"
+                  >
+                    {selectedStorytellerUid &&
+                      !townStorytellerCandidates.some((m) => m.uid === selectedStorytellerUid) && (
+                        <option value={selectedStorytellerUid}>
+                          {initialStorytellerName || "原說書人"}（已非本鎮說書人）
+                        </option>
+                      )}
+                    {townStorytellerCandidates.map((m) => (
+                      <option key={m.uid} value={m.uid}>
+                        {m.name}
+                        {m.role === "mayor" ? "（鎮長）" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="mb-1.5 block text-sm font-bold text-amber-200/90">
@@ -575,6 +615,9 @@ export const TownReplayEditorModal = ({
                   try {
                     setIsBusy(true);
                     setErrorMsg(null);
+                    const matchedStoryteller = isTownMayor
+                      ? townStorytellerCandidates.find((m) => m.uid === selectedStorytellerUid)
+                      : undefined;
                     await onSubmit({
                       title,
                       winner: winner === "none" ? null : winner,
@@ -583,6 +626,14 @@ export const TownReplayEditorModal = ({
                       tags: selectedTags,
                       playersSummary: seatSummaries,
                       playedDate,
+                      ...(matchedStoryteller
+                        ? {
+                            storytellerOverride: {
+                              uid: matchedStoryteller.uid,
+                              name: matchedStoryteller.name,
+                            },
+                          }
+                        : {}),
                       scriptOverride: selectedScript
                         ? {
                             scriptId: selectedScript.id,

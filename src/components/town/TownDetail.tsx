@@ -1527,7 +1527,7 @@ export const TownDetailModal = ({
             {viewingReplay.battleReportText && (
               <div className="space-y-1.5">
                 <div className="text-xs font-bold text-amber-200/90">文字戰報</div>
-                <pre className="whitespace-pre-wrap rounded-xl border border-white/15 bg-zinc-900/80 p-4 text-xs leading-relaxed text-zinc-200 font-sans">
+                <pre className="max-h-[42vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/15 bg-zinc-900/80 p-4 text-xs leading-relaxed text-zinc-200 font-sans">
                   {viewingReplay.battleReportText}
                 </pre>
               </div>
@@ -1553,6 +1553,8 @@ export const TownDetailModal = ({
           mode="edit_existing"
           townId={town.id}
           storytellerUid={user?.uid}
+          initialStorytellerUid={editingReplay.storytellerUid}
+          initialStorytellerName={editingReplay.storytellerName}
           initialTitle={editingReplay.title}
           initialPlayedDate={toDateInputValue(editingReplay.endedAt || editingReplay.createdAt)}
           initialWinner={editingReplay.winner || null}
@@ -1575,6 +1577,8 @@ export const TownDetailModal = ({
               scriptName: data.scriptOverride?.scriptName,
               hasReplay: editingReplay.hasReplay,
               playedDate: data.playedDate,
+              storytellerUid: data.storytellerOverride?.uid,
+              storytellerName: data.storytellerOverride?.name,
             });
             setActionMsg({ type: "ok", text: "已更新戰報內容。" });
           }}
@@ -1665,6 +1669,13 @@ export const TownDetailModal = ({
           mode="manual_create"
           townId={town.id}
           storytellerUid={user?.uid}
+          initialStorytellerUid={user?.uid}
+          initialStorytellerName={
+            localStorage.getItem("botc_player_name")?.trim() ||
+            user?.displayName ||
+            user?.email?.split("@")[0] ||
+            "說書人"
+          }
           initialTitle={manualDraft.title}
           initialPlayedDate={manualDraft.playedDate}
           initialWinner={null}
@@ -1683,8 +1694,8 @@ export const TownDetailModal = ({
             await createManualTownReplay(town.id, {
               title: data.title,
               winner: data.winner,
-              storytellerUid: user.uid,
-              storytellerName: myDisplayName,
+              storytellerUid: data.storytellerOverride?.uid || user.uid,
+              storytellerName: data.storytellerOverride?.name || myDisplayName,
               note: data.note,
               battleReportText: data.battleReportText,
               tags: data.tags,

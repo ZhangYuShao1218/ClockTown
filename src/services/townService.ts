@@ -737,6 +737,8 @@ export const updateTownReplay = async (
     scriptName?: string;
     hasReplay?: boolean;
     playedDate?: string;
+    storytellerUid?: string;
+    storytellerName?: string;
   },
 ) => {
   const cleanedSummary = cleanPlayersSummary(patch.playersSummary);
@@ -773,6 +775,14 @@ export const updateTownReplay = async (
   if (patch.scriptName) {
     updates[`townReplays/${townId}/${replayId}/scriptName`] = patch.scriptName;
     if (includeFullReplay) updates[`replays/${replayId}/scriptName`] = patch.scriptName;
+  }
+  if (patch.storytellerUid && patch.storytellerName) {
+    updates[`townReplays/${townId}/${replayId}/storytellerUid`] = patch.storytellerUid;
+    updates[`townReplays/${townId}/${replayId}/storytellerName`] = patch.storytellerName;
+    if (includeFullReplay) {
+      updates[`replays/${replayId}/storytellerUid`] = patch.storytellerUid;
+      updates[`replays/${replayId}/storytellerName`] = patch.storytellerName;
+    }
   }
 
   await update(nref(), updates);
