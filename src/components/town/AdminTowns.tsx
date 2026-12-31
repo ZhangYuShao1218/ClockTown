@@ -204,7 +204,7 @@ export const AdminTowns = () => {
       <div className="fixed inset-0 z-0 bg-black/80 backdrop-blur-sm" />
 
       <div className="relative z-10 mx-auto max-w-4xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/30 bg-black/60 p-6 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/30 bg-black/60 p-4 sm:p-6 backdrop-blur-md">
           <div>
             <button
               onClick={() => navigate("/towns")}
@@ -234,9 +234,9 @@ export const AdminTowns = () => {
         {/* Create Town Form */}
         <form
           onSubmit={handleCreateTown}
-          className="rounded-xl border border-white/10 bg-black/60 p-6 backdrop-blur-md space-y-4"
+          className="rounded-xl border border-white/10 bg-black/60 p-4 sm:p-6 backdrop-blur-md space-y-4"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-white">建立新小鎮並指定鎮長</h2>
             <button
               type="button"
@@ -267,7 +267,7 @@ export const AdminTowns = () => {
 
           {!manualMode ? (
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <label className="text-xs font-bold text-white/70">
                   選擇鎮長（請鎮長先用 Google 登入一次即會出現在此名單）
                 </label>
@@ -276,7 +276,7 @@ export const AdminTowns = () => {
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="搜尋 Email 或名稱..."
-                  className="rounded-md border border-white/15 bg-black/60 px-2.5 py-1 text-xs text-white placeholder:text-white/30"
+                  className="w-full sm:w-auto rounded-md border border-white/15 bg-black/60 px-2.5 py-1.5 sm:py-1 text-xs text-white placeholder:text-white/30"
                 />
               </div>
               <div className="max-h-48 overflow-y-auto rounded-lg border border-white/10 bg-black/40 divide-y divide-white/5">
@@ -288,23 +288,24 @@ export const AdminTowns = () => {
                   filteredProfiles.map((p) => (
                     <label
                       key={p.uid}
-                      className={`flex cursor-pointer items-center justify-between p-3 text-sm transition-colors ${
+                      className={`flex cursor-pointer items-center justify-between gap-2 p-3 text-sm transition-colors ${
                         selectedUid === p.uid ? "bg-amber-600/25" : "hover:bg-white/5"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <input
                           type="radio"
                           name="mayorUid"
                           checked={selectedUid === p.uid}
                           onChange={() => setSelectedUid(p.uid)}
+                          className="shrink-0"
                         />
-                        <div>
-                          <div className="font-bold text-white">{p.displayName}</div>
-                          <div className="text-xs text-white/50">{p.email}</div>
+                        <div className="min-w-0">
+                          <div className="truncate font-bold text-white">{p.displayName}</div>
+                          <div className="truncate text-xs text-white/50">{p.email}</div>
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] text-white/35">{p.uid}</span>
+                      <span className="hidden sm:inline shrink-0 font-mono text-[10px] text-white/35">{p.uid}</span>
                     </label>
                   ))
                 )}
@@ -346,7 +347,7 @@ export const AdminTowns = () => {
         </form>
 
         {/* Existing Towns */}
-        <div className="rounded-xl border border-white/10 bg-black/60 p-6 backdrop-blur-md space-y-3">
+        <div className="rounded-xl border border-white/10 bg-black/60 p-4 sm:p-6 backdrop-blur-md space-y-3">
           <h2 className="text-lg font-bold text-white">現有小鎮 ({towns.length})</h2>
           {towns.length === 0 ? (
             <p className="text-sm text-white/40">尚未建立任何小鎮。</p>
@@ -357,9 +358,9 @@ export const AdminTowns = () => {
                   key={t.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/5 p-3"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="font-bold text-white">{t.name}</div>
-                    <div className="text-xs text-white/55">
+                    <div className="break-all text-xs text-white/55">
                       鎮長：{t.mayorName} ({t.mayorEmail}) • ID: {t.id}
                     </div>
                   </div>

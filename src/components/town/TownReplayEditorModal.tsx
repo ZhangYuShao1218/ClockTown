@@ -177,11 +177,11 @@ export const TownReplayEditorModal = ({
       {createPortal(
         <div
           onClick={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 sm:p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-amber-200/30 bg-zinc-900 p-6 text-white shadow-2xl space-y-4"
+            className="w-full max-w-3xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-xl border border-amber-200/30 bg-zinc-900 p-4 sm:p-6 text-white shadow-2xl space-y-4"
           >
             <div className="space-y-4 text-sm">
               <div className="grid gap-4 sm:grid-cols-[1fr_160px_1fr]">
@@ -358,8 +358,8 @@ export const TownReplayEditorModal = ({
                           </div>
                         </div>
                       </div>
-                      <div className="max-h-60 overflow-y-auto rounded-lg border border-white/15 bg-black/40 p-3 space-y-2">
-                        <div className="grid grid-cols-[44px_minmax(130px,1fr)_minmax(140px,1fr)_80px_92px] items-center gap-2 border-b border-white/10 pb-2 text-xs font-bold text-zinc-300">
+                      <div className="max-h-72 sm:max-h-60 overflow-y-auto rounded-lg border border-white/15 bg-black/40 p-2.5 sm:p-3 space-y-2.5 sm:space-y-2">
+                        <div className="hidden sm:grid sm:grid-cols-[44px_minmax(130px,1fr)_minmax(140px,1fr)_80px_92px] items-center gap-2 border-b border-white/10 pb-2 text-xs font-bold text-zinc-300">
                           <span className="text-center">座位</span>
                           <span className="text-center">玩家名稱</span>
                           <span className="text-center">初始角色</span>
@@ -375,15 +375,18 @@ export const TownReplayEditorModal = ({
                             ? "__custom__"
                             : s.roleId || "";
                           return (
-                            <div key={s.seat ?? idx} className="space-y-1.5">
-                              <div className="grid grid-cols-[44px_minmax(130px,1fr)_minmax(140px,1fr)_80px_92px] items-center gap-2 text-xs">
-                                <span className="text-center font-bold text-amber-200/90">
+                            <div
+                              key={s.seat ?? idx}
+                              className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.03] p-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
+                            >
+                              <div className="grid grid-cols-12 sm:grid-cols-[44px_minmax(130px,1fr)_minmax(140px,1fr)_80px_92px] items-center gap-1.5 sm:gap-2 text-xs">
+                                <span className="col-span-2 sm:col-span-1 text-center font-bold text-amber-200/90">
                                   {s.seat}號
                                 </span>
                                 <input
                                   type="text"
                                   value={s.name}
-                                  placeholder="輸入玩家名稱..."
+                                  placeholder="玩家名稱..."
                                   onChange={(e) => {
                                     const val = e.target.value;
                                     setSeatSummaries((prev) =>
@@ -392,7 +395,7 @@ export const TownReplayEditorModal = ({
                                       ),
                                     );
                                   }}
-                                  className="w-full min-w-0 rounded border border-white/15 bg-black/60 px-2.5 py-1.5 text-white"
+                                  className="col-span-10 sm:col-span-1 w-full min-w-0 rounded border border-white/15 bg-black/60 px-2.5 py-1.5 text-white"
                                 />
 
                                 <select
@@ -414,7 +417,7 @@ export const TownReplayEditorModal = ({
                                       }),
                                     );
                                   }}
-                                  className={`w-full min-w-0 rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-xs font-bold ${getRoleTypeColorClass(s.roleId)}`}
+                                  className={`col-span-5 sm:col-span-1 w-full min-w-0 rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-xs font-bold ${getRoleTypeColorClass(s.roleId)}`}
                                 >
                                   <option value="" className="text-zinc-400">
                                     未分配
@@ -445,7 +448,7 @@ export const TownReplayEditorModal = ({
                                       ),
                                     );
                                   }}
-                                  className={`w-full rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-center text-xs font-bold ${
+                                  className={`col-span-3 sm:col-span-1 w-full rounded border border-white/15 bg-zinc-900 px-1.5 sm:px-2 py-1.5 text-center text-xs font-bold ${
                                     s.finalAlignment === "evil"
                                       ? "text-red-500"
                                       : "text-blue-300"
@@ -465,7 +468,7 @@ export const TownReplayEditorModal = ({
                                     setMemberSearchQuery("");
                                     setSelectingMemberSeatIdx(idx);
                                   }}
-                                  className={`w-full rounded px-2 py-1.5 text-xs font-bold border transition-colors ${
+                                  className={`col-span-4 sm:col-span-1 w-full rounded px-2 py-1.5 text-xs font-bold border transition-colors ${
                                     s.isTownMember
                                       ? "border-emerald-400/50 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/70"
                                       : "border-white/25 bg-white/10 text-white/80 hover:bg-white/20"
@@ -475,7 +478,7 @@ export const TownReplayEditorModal = ({
                                 </button>
                               </div>
                               {isCustomRole && (
-                                <div className="pl-[52px]">
+                                <div className="sm:pl-[52px]">
                                   <input
                                     type="text"
                                     value={s.customRoleName || ""}

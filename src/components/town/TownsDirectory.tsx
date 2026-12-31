@@ -59,7 +59,7 @@ export const TownsDirectory = () => {
       <div className="relative z-10 mx-auto w-full max-w-4xl flex-1 space-y-6">
         <div
           onClick={(e) => e.stopPropagation()}
-          className="cursor-default flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200/30 bg-zinc-800/90 p-6 backdrop-blur-md shadow-2xl"
+          className="cursor-default flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/30 bg-zinc-800/90 p-4 sm:p-6 backdrop-blur-md shadow-2xl"
         >
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold font-serif tracking-wider text-amber-100">
@@ -93,7 +93,7 @@ export const TownsDirectory = () => {
                     e.stopPropagation();
                     setSelectedTownId(town.id);
                   }}
-                  className="group cursor-pointer rounded-xl border border-white/20 bg-zinc-800/90 p-5 backdrop-blur-md transition-all hover:border-amber-300/50 hover:bg-zinc-800 shadow-lg"
+                  className="group cursor-pointer rounded-xl border border-white/20 bg-zinc-800/90 p-4 sm:p-5 backdrop-blur-md transition-all hover:border-amber-300/50 hover:bg-zinc-800 shadow-lg"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -121,13 +121,13 @@ export const TownsDirectory = () => {
                   {town.description && (
                     <p className="mt-2.5 text-base text-zinc-200 line-clamp-2">{town.description}</p>
                   )}
-                  <div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3 text-sm">
-                    <span className="font-semibold text-emerald-400">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/15 pt-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold text-emerald-400">
                       {town.storytellersPublic === false && membership?.townId !== town.id && !isAdmin
                         ? "說書人名單：不公開"
                         : `鎮長：${town.mayorName}`}
                     </span>
-                    <span className="font-bold text-amber-300 group-hover:translate-x-0.5 transition-transform">
+                    <span className="shrink-0 font-bold text-amber-300 group-hover:translate-x-0.5 transition-transform">
                       進入查看 →
                     </span>
                   </div>

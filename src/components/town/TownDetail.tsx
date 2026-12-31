@@ -663,36 +663,36 @@ export const TownDetailModal = ({
         e.stopPropagation();
         onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-6 backdrop-blur-sm"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-amber-200/35 bg-zinc-800/95 p-5 sm:p-6 text-zinc-100 shadow-2xl space-y-5"
+        className="relative w-full max-w-5xl max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-amber-200/35 bg-zinc-800/95 p-3.5 sm:p-6 text-zinc-100 shadow-2xl space-y-4 sm:space-y-5"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-white/20 bg-zinc-900/75 p-5 shadow-lg">
-          <div className="flex items-start gap-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4 rounded-xl border border-white/20 bg-zinc-900/75 p-4 sm:p-5 shadow-lg">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
             {town.icon && (
               town.icon.startsWith("data:") || town.icon.startsWith("http") ? (
                 <img
                   src={town.icon}
                   alt={town.name}
-                  className="h-14 w-14 shrink-0 rounded-xl border border-amber-300/45 object-cover shadow-md"
+                  className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-xl border border-amber-300/45 object-cover shadow-md"
                 />
               ) : (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-amber-300/45 bg-zinc-800 text-3xl shadow-md">
+                <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl border border-amber-300/45 bg-zinc-800 text-2xl sm:text-3xl shadow-md">
                   {town.icon}
                 </div>
               )
             )}
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold font-serif tracking-wider text-amber-200">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl sm:text-3xl font-bold font-serif tracking-wider text-amber-200 break-words">
                 {town.name}
               </h1>
               {town.description && (
-                <p className="mt-1.5 text-base text-zinc-200">{town.description}</p>
+                <p className="mt-1 sm:mt-1.5 text-sm sm:text-base text-zinc-200 break-words">{town.description}</p>
               )}
-              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-sm font-medium text-amber-100/85">
+              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-amber-100/85">
                 <span>{showStorytellers ? `鎮長：${town.mayorName}` : "鎮長：不公開"}</span>
                 <span>•</span>
                 <span>{showStorytellers ? `說書人：${storytellerCount} 位` : "說書人：不公開"}</span>
@@ -702,10 +702,10 @@ export const TownDetailModal = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex w-full sm:w-auto flex-wrap items-center justify-end gap-2 sm:gap-2.5">
             {!isTownMember && !myMembership && (
               myApplication?.status === "pending" ? (
-                <span className="rounded-lg border border-amber-400/50 bg-amber-950/60 px-4 py-2 text-sm font-bold text-amber-200">
+                <span className="rounded-lg border border-amber-400/50 bg-amber-950/60 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-amber-200">
                   申請審核中
                 </span>
               ) : (
@@ -713,7 +713,7 @@ export const TownDetailModal = ({
                   type="button"
                   onClick={handleJoinTownClick}
                   disabled={isBusy}
-                  className="rounded-lg border border-emerald-400/60 bg-emerald-700/85 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-emerald-600 transition-colors disabled:opacity-50"
+                  className="rounded-lg border border-emerald-400/60 bg-emerald-700/85 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-white shadow-md hover:bg-emerald-600 transition-colors disabled:opacity-50"
                 >
                   加入小鎮
                 </button>
@@ -722,7 +722,7 @@ export const TownDetailModal = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border-2 border-amber-300/60 bg-zinc-800 px-5 py-2 text-sm font-bold text-amber-100 shadow-md hover:bg-amber-900/60 hover:border-amber-200 transition-colors"
+              className="rounded-lg border-2 border-amber-300/60 bg-zinc-800 px-3.5 sm:px-5 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-amber-100 shadow-md hover:bg-amber-900/60 hover:border-amber-200 transition-colors"
             >
               {backLabel}
             </button>
@@ -747,34 +747,34 @@ export const TownDetailModal = ({
             <button
               type="button"
               onClick={() => setIsMyTownProfileOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-6 py-3.5 text-left hover:bg-white/5 transition-colors"
+              className="flex w-full items-center justify-between gap-2 px-4 sm:px-6 py-3.5 text-left hover:bg-white/5 transition-colors"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 {myTownProfile.avatarUrl ? (
                   <img
                     src={myTownProfile.avatarUrl}
                     alt={myTownProfile.name}
-                    className="h-8 w-8 rounded-full border border-amber-300/50 object-cover"
+                    className="h-8 w-8 shrink-0 rounded-full border border-amber-300/50 object-cover"
                   />
                 ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/40 bg-zinc-800 text-xs font-bold text-amber-200">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-amber-300/40 bg-zinc-800 text-xs font-bold text-amber-200">
                     {(myTownProfile.name || "成").slice(0, 1).toUpperCase()}
                   </div>
                 )}
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-base font-bold text-white">我的城鎮檔案</h2>
-                  <p className="text-xs text-zinc-400">
+                  <p className="truncate text-xs text-zinc-400">
                     城鎮暱稱：{myTownProfile.name}（不影響遊戲內名字）
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-bold text-amber-200/80">
+              <span className="shrink-0 text-xs font-bold text-amber-200/80">
                 {isMyTownProfileOpen ? "▲ 收起" : "▼ 編輯"}
               </span>
             </button>
 
             {isMyTownProfileOpen && (
-              <div className="border-t border-white/15 p-6 grid gap-6 md:grid-cols-2">
+              <div className="border-t border-white/15 p-4 sm:p-6 grid gap-5 sm:gap-6 md:grid-cols-2">
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
@@ -826,7 +826,7 @@ export const TownDetailModal = ({
                   <p className="text-xs text-zinc-400">
                     顯示於本小鎮成員名單與個人戰績面板（不影響遊戲內頭像）。
                   </p>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {myTownProfile.avatarUrl ? (
                       <img
                         src={myTownProfile.avatarUrl}
@@ -897,23 +897,23 @@ export const TownDetailModal = ({
             <button
               type="button"
               onClick={() => setIsMayorPanelOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-6 py-4 text-left hover:bg-amber-950/35 transition-colors"
+              className="flex w-full items-center justify-between gap-2 px-4 sm:px-6 py-4 text-left hover:bg-amber-950/35 transition-colors"
             >
-              <div className="flex items-center gap-3">
-                <h2 className="text-lg font-bold text-amber-200">鎮長管理面板</h2>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <h2 className="text-base sm:text-lg font-bold text-amber-200">鎮長管理面板</h2>
                 {pendingApps.length > 0 && (
                   <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-black">
                     {pendingApps.length} 待審核
                   </span>
                 )}
               </div>
-              <span className="text-xs font-bold text-amber-200/80">
+              <span className="shrink-0 text-xs font-bold text-amber-200/80">
                 {isMayorPanelOpen ? "▲ 收起" : "▼ 展開"}
               </span>
             </button>
 
             {isMayorPanelOpen && (
-              <div className="border-t border-amber-500/20 p-6 space-y-6">
+              <div className="border-t border-amber-500/20 p-4 sm:p-6 space-y-6">
                 {/* Pending Applications */}
                 <div className="space-y-3">
                   <h3 className="text-sm font-bold text-white/90">
@@ -930,8 +930,8 @@ export const TownDetailModal = ({
                           key={app.uid}
                           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/50 p-3"
                         >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2 text-sm font-bold text-white">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-white">
                               <span>{app.name}</span>
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
@@ -942,7 +942,7 @@ export const TownDetailModal = ({
                               >
                                 {app.requestedRole === "villager" ? "鎮民" : "說書人"}
                               </span>
-                              <span className="text-xs font-normal text-white/50">({app.email})</span>
+                              <span className="break-all text-xs font-normal text-white/50">({app.email})</span>
                             </div>
                             {app.message && (
                               <p className="text-xs text-white/70">備註：{app.message}</p>
@@ -976,25 +976,25 @@ export const TownDetailModal = ({
                     <label className="block text-sm font-bold text-white/85">
                       小鎮名稱與簡介
                     </label>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <input
                         type="text"
                         value={editTownName}
                         onChange={(e) => setEditTownName(e.target.value)}
                         placeholder="小鎮名稱"
-                        className="w-2/5 min-w-0 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white"
+                        className="w-full sm:w-2/5 min-w-0 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white"
                       />
                       <input
                         type="text"
                         value={editTownDesc}
                         onChange={(e) => setEditTownDesc(e.target.value)}
                         placeholder="簡介（選填）"
-                        className="min-w-0 flex-1 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white"
+                        className="w-full min-w-0 sm:flex-1 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white"
                       />
                       <button
                         onClick={handleSaveTownInfo}
                         disabled={isBusy}
-                        className="shrink-0 whitespace-nowrap rounded-md bg-white/15 px-3 py-2 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-40"
+                        className="w-full sm:w-auto shrink-0 whitespace-nowrap rounded-md bg-white/15 px-3 py-2 text-xs font-bold text-white hover:bg-white/25 disabled:opacity-40"
                       >
                         更新
                       </button>
@@ -1155,19 +1155,19 @@ export const TownDetailModal = ({
                     <label className="block text-sm font-bold text-white/85">
                       遊戲紀錄密碼（最多 {PASSCODE_MAX_LENGTH} 字）
                     </label>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                       <input
                         type="text"
                         maxLength={PASSCODE_MAX_LENGTH}
                         value={newPasscode}
                         onChange={(e) => setNewPasscode(e.target.value)}
                         placeholder="輸入新密碼（最多15字）"
-                        className="min-w-0 flex-1 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white placeholder:text-white/30"
+                        className="w-full sm:w-auto min-w-0 sm:flex-1 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white placeholder:text-white/30"
                       />
                       <button
                         onClick={() => handleSavePasscode(false)}
                         disabled={isBusy || !newPasscode.trim()}
-                        className="shrink-0 whitespace-nowrap rounded-md bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40"
+                        className="flex-1 sm:flex-initial shrink-0 whitespace-nowrap rounded-md bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40"
                       >
                         儲存密碼
                       </button>
@@ -1175,7 +1175,7 @@ export const TownDetailModal = ({
                         <button
                           onClick={() => handleSavePasscode(true)}
                           disabled={isBusy}
-                          className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/80 hover:bg-white/20 disabled:opacity-40"
+                          className="flex-1 sm:flex-initial shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-white/10 px-3 py-2 text-xs text-white/80 hover:bg-white/20 disabled:opacity-40"
                         >
                           設為公開
                         </button>
@@ -1188,7 +1188,7 @@ export const TownDetailModal = ({
                     <label className="block text-sm font-bold text-white/85">
                       指定成員改名與戰報同步
                     </label>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                       <select
                         value={mayorRenameTargetUid}
                         onChange={(e) => {
@@ -1197,7 +1197,7 @@ export const TownDetailModal = ({
                           const m = storytellers.find((x) => x.uid === uid);
                           setMayorRenameInput(m?.name || "");
                         }}
-                        className="rounded-md border border-white/15 bg-black/70 px-3 py-2 text-xs text-white"
+                        className="w-full sm:w-auto rounded-md border border-white/15 bg-black/70 px-3 py-2 text-xs text-white"
                       >
                         <option value="">選擇小鎮成員...</option>
                         {storytellers.map((m) => (
@@ -1211,7 +1211,7 @@ export const TownDetailModal = ({
                         value={mayorRenameInput}
                         onChange={(e) => setMayorRenameInput(e.target.value)}
                         placeholder="輸入新的城鎮暱稱..."
-                        className="min-w-[180px] flex-1 rounded-md border border-white/15 bg-black/60 px-3 py-2 text-xs text-white placeholder:text-white/30"
+                        className="w-full sm:min-w-[180px] sm:flex-1 rounded-md border border-white/15 bg-black/60 px-3 py-2 text-xs text-white placeholder:text-white/30"
                       />
                       <button
                         type="button"
@@ -1241,7 +1241,7 @@ export const TownDetailModal = ({
                             setIsBusy(false);
                           }
                         }}
-                        className="shrink-0 rounded-md bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40"
+                        className="w-full sm:w-auto shrink-0 rounded-md bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40"
                       >
                         套用改名
                       </button>
@@ -1264,7 +1264,7 @@ export const TownDetailModal = ({
 
         {/* Passcode Gate or Town Stats + Replays */}
         {!isUnlocked ? (
-          <div className="mx-auto max-w-md rounded-xl border border-amber-500/30 bg-black/75 p-8 text-center backdrop-blur-md shadow-2xl space-y-4">
+          <div className="mx-auto max-w-md rounded-xl border border-amber-500/30 bg-black/75 p-5 sm:p-8 text-center backdrop-blur-md shadow-2xl space-y-4">
             <h2 className="text-xl font-bold text-amber-100">此小鎮戰報已受密碼保護</h2>
             <p className="text-sm text-white/60">
               請輸入小鎮自定義密碼以查看戰績統計與對局覆盤（一般玩家無須登入）。
@@ -1293,35 +1293,35 @@ export const TownDetailModal = ({
           <div className="space-y-6">
             {/* Stats Cards */}
             {showStats && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-3 sm:p-4">
                   <div className="text-xs text-zinc-400">累積對局</div>
-                  <div className="mt-1 text-2xl font-bold text-white">{stats.total} 場</div>
+                  <div className="mt-1 text-xl sm:text-2xl font-bold text-white">{stats.total} 場</div>
                 </div>
-                <div className="rounded-xl border border-blue-400/30 bg-blue-950/40 p-4">
+                <div className="rounded-xl border border-blue-400/30 bg-blue-950/40 p-3 sm:p-4">
                   <div className="text-xs text-blue-300/90">正義陣營勝場</div>
-                  <div className="mt-1 text-2xl font-bold text-blue-200">
-                    {stats.goodWins} 場 <span className="text-sm font-normal">({stats.goodRate}%)</span>
+                  <div className="mt-1 text-xl sm:text-2xl font-bold text-blue-200">
+                    {stats.goodWins} 場 <span className="text-xs sm:text-sm font-normal">({stats.goodRate}%)</span>
                   </div>
                 </div>
-                <div className="rounded-xl border border-red-400/30 bg-red-950/40 p-4">
+                <div className="rounded-xl border border-red-400/30 bg-red-950/40 p-3 sm:p-4">
                   <div className="text-xs text-red-300/90">邪惡陣營勝場</div>
-                  <div className="mt-1 text-2xl font-bold text-red-200">
-                    {stats.evilWins} 場 <span className="text-sm font-normal">({stats.evilRate}%)</span>
+                  <div className="mt-1 text-xl sm:text-2xl font-bold text-red-200">
+                    {stats.evilWins} 場 <span className="text-xs sm:text-sm font-normal">({stats.evilRate}%)</span>
                   </div>
                 </div>
-                <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-4">
+                <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-3 sm:p-4">
                   <div className="text-xs text-zinc-400">小鎮說書人</div>
-                  <div className="mt-1 text-2xl font-bold text-amber-200">{storytellerCount} 位</div>
+                  <div className="mt-1 text-xl sm:text-2xl font-bold text-amber-200">{storytellerCount} 位</div>
                 </div>
               </div>
             )}
 
             {/* Members List */}
             {(showStorytellers || showMembers) && (
-              <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+              <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-bold text-white/90">小鎮成員</h2>
                     {isTownMember && (
                       <span className="text-xs text-zinc-400">
@@ -1414,8 +1414,8 @@ export const TownDetailModal = ({
             )}
 
             {/* Replays & Match History */}
-            <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl border border-white/20 bg-zinc-900/75 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3">
                 <h2 className="text-lg font-bold text-white">
                   小鎮戰報
                   {tagFilter !== "all" && (
@@ -1430,7 +1430,7 @@ export const TownDetailModal = ({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜尋標題、劇本、標籤或玩家..."
-                    className="rounded-md border border-white/15 bg-black/60 px-3 py-1.5 text-xs text-white placeholder:text-white/30"
+                    className="w-full sm:w-auto rounded-md border border-white/15 bg-black/60 px-3 py-1.5 text-xs text-white placeholder:text-white/30"
                   />
                   {allAvailableTags.length > 0 && (
                     <select
@@ -1483,9 +1483,9 @@ export const TownDetailModal = ({
                     <div
                       key={r.replayId}
                       onClick={() => setViewingReplay(r)}
-                      className="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/10 hover:border-amber-300/35"
+                      className="cursor-pointer rounded-xl border border-white/10 bg-white/5 p-3.5 sm:p-4 transition-colors hover:bg-white/10 hover:border-amber-300/35"
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-base font-bold text-white">{r.title}</span>
@@ -1518,7 +1518,7 @@ export const TownDetailModal = ({
                               </button>
                             ))}
                           </div>
-                          <div className="flex flex-wrap items-center gap-3 text-xs text-white/55">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-white/55">
                             <span>劇本：{r.scriptName || r.scriptId || "自訂/未知"}</span>
                             <span>•</span>
                             <span>說書人：{r.storytellerName}</span>
@@ -1534,7 +1534,7 @@ export const TownDetailModal = ({
 
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="flex shrink-0 items-center gap-2 whitespace-nowrap"
+                          className="flex w-full sm:w-auto shrink-0 items-center justify-end gap-2 whitespace-nowrap"
                         >
                           {r.hasReplay === false ? (
                             <span className="rounded-md border border-white/15 bg-zinc-900/80 px-2.5 py-1.5 text-xs text-white/45">
@@ -1691,16 +1691,16 @@ export const TownDetailModal = ({
             e.stopPropagation();
             setViewingReplay(null);
           }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-2.5 sm:p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-200/35 bg-zinc-800/95 p-6 text-zinc-100 shadow-2xl space-y-4"
+            className="w-full max-w-2xl max-h-[90vh] sm:max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-200/35 bg-zinc-800/95 p-4 sm:p-6 text-zinc-100 shadow-2xl space-y-4"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-white/15 pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-white/15 pb-3">
               <div className="min-w-0 flex-1">
-                <h3 className="text-xl font-bold text-amber-200 break-words">{viewingReplay.title}</h3>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+                <h3 className="text-lg sm:text-xl font-bold text-amber-200 break-words">{viewingReplay.title}</h3>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300">
                   <span>劇本：{viewingReplay.scriptName || viewingReplay.scriptId || "未知"}</span>
                   <span>•</span>
                   <span>說書人：{viewingReplay.storytellerName}</span>
@@ -1708,7 +1708,7 @@ export const TownDetailModal = ({
                   <span>日期：{formatReplayDate(viewingReplay.endedAt || viewingReplay.createdAt)}</span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+              <div className="flex shrink-0 items-center justify-end gap-2 whitespace-nowrap">
                 {(canManageTown || (isGoogleUser && user?.uid === viewingReplay.storytellerUid)) && (
                   <button
                     type="button"
@@ -1840,7 +1840,7 @@ export const TownDetailModal = ({
 
       {isPasteImportOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 sm:p-4 backdrop-blur-sm"
           onClick={(e) => {
             e.stopPropagation();
             setIsPasteImportOpen(false);
@@ -1848,7 +1848,7 @@ export const TownDetailModal = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-2xl border border-amber-200/30 bg-zinc-900/95 p-6 text-zinc-100 shadow-2xl space-y-4"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-amber-200/30 bg-zinc-900/95 p-4 sm:p-6 text-zinc-100 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
@@ -1967,11 +1967,11 @@ export const TownDetailModal = ({
             e.stopPropagation();
             setSelectedMember(null);
           }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-2.5 sm:p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-200/30 bg-zinc-800/95 p-6 text-zinc-100 shadow-2xl space-y-4"
+            className="relative w-full max-w-md max-h-[90vh] sm:max-h-[88vh] overflow-y-auto rounded-2xl border border-amber-200/30 bg-zinc-800/95 p-4 sm:p-6 text-zinc-100 shadow-2xl space-y-4"
           >
             <button
               type="button"
