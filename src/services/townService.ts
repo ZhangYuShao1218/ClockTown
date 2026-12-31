@@ -862,6 +862,16 @@ export const renameTownMember = async (
   return updatedReplayCount;
 };
 
+export const updateTownMemberAvatar = async (
+  townId: string,
+  uid: string,
+  avatarUrl: string | null,
+) => {
+  await update(nref(), {
+    [`townStorytellers/${townId}/${uid}/avatarUrl`]: avatarUrl || null,
+  });
+};
+
 export const syncStorytellerDisplayName = async (
   townId: string,
   uid: string,

@@ -77,6 +77,9 @@
               ".write": "(auth.token.email == 'sar0977@gmail.com' && auth.token.email_verified == true) || (root.child('envs/' + $env + '/towns/' + $townId + '/mayorUid').val() === auth.uid && auth.token.firebase.sign_in_provider != 'anonymous') || (auth.uid === $uid && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('envs/' + $env + '/towns/' + $townId + '/requireJoinApproval').val() === false && newData.child('role').val() === 'villager')",
               "name": {
                 ".write": "auth.uid === $uid && data.parent().exists() && auth.token.firebase.sign_in_provider != 'anonymous'"
+              },
+              "avatarUrl": {
+                ".write": "auth.uid === $uid && data.parent().exists() && auth.token.firebase.sign_in_provider != 'anonymous'"
               }
             }
           }

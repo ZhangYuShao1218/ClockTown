@@ -26,6 +26,7 @@ import {
   updateTownCustomTags,
   updateTownIcon,
   updateTownInfo,
+  updateTownMemberAvatar,
   updateTownMemberRole,
   updateTownPasscode,
   updateTownReplay,
@@ -98,9 +99,11 @@ export const TownDetailModal = ({
   const [pasteReportInput, setPasteReportInput] = useState("");
   const [manualDraft, setManualDraft] = useState<ParsedBattleReport | null>(null);
   const [selectedMember, setSelectedMember] = useState<TownStoryteller | null>(null);
-  const [isRenamingMember, setIsRenamingMember] = useState(false);
-  const [renameMemberInput, setRenameMemberInput] = useState("");
-  const [syncReplaysOnRename, setSyncReplaysOnRename] = useState(true);
+  const [isMyTownProfileOpen, setIsMyTownProfileOpen] = useState(false);
+  const [myTownNameInput, setMyTownNameInput] = useState("");
+  const [mayorRenameTargetUid, setMayorRenameTargetUid] = useState("");
+  const [mayorRenameInput, setMayorRenameInput] = useState("");
+  const [mayorSyncReplays, setMayorSyncReplays] = useState(true);
 
   usePageMeta({
     title: town ? `${town.name}｜ClockTown 小鎮戰績` : "小鎮戰績｜ClockTown 鐘樓鎮",
@@ -155,6 +158,16 @@ export const TownDetailModal = ({
       (isTownMember &&
         (myMembership?.role === "storyteller" || myMembership?.role === "mayor")),
   );
+  const myTownProfile = useMemo(
+    () => (user?.uid ? storytellers.find((m) => m.uid === user.uid) || null : null),
+    [storytellers, user?.uid],
+  );
+
+  useEffect(() => {
+    if (myTownProfile?.name) {
+      setMyTownNameInput(myTownProfile.name);
+    }
+  }, [myTownProfile?.name]);
 
   useEffect(() => {
     if (!townId || !canManageTown) {
@@ -728,6 +741,156 @@ export const TownDetailModal = ({
           </div>
         )}
 
+        {/* My Town Profile (Town Nickname & Avatar, decoupled from in-game name) */}
+        {isTownMember && myTownProfile && (
+          <div className="rounded-xl border border-white/20 bg-zinc-900/75 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsMyTownProfileOpen((v) => !v)}
+              className="flex w-full items-center justify-between px-6 py-3.5 text-left hover:bg-white/5 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                {myTownProfile.avatarUrl ? (
+                  <img
+                    src={myTownProfile.avatarUrl}
+                    alt={myTownProfile.name}
+                    className="h-8 w-8 rounded-full border border-amber-300/50 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/40 bg-zinc-800 text-xs font-bold text-amber-200">
+                    {(myTownProfile.name || "成").slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <h2 className="text-base font-bold text-white">我的城鎮檔案</h2>
+                  <p className="text-xs text-zinc-400">
+                    城鎮暱稱：{myTownProfile.name}（不影響遊戲內名字）
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-bold text-amber-200/80">
+                {isMyTownProfileOpen ? "▲ 收起" : "▼ 編輯"}
+              </span>
+            </button>
+
+            {isMyTownProfileOpen && (
+              <div className="border-t border-white/15 p-6 grid gap-6 md:grid-cols-2">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const trimmed = myTownNameInput.trim();
+                    if (!trimmed) return;
+                    try {
+                      setIsBusy(true);
+                      await renameTownMember(town.id, myTownProfile.uid, trimmed, {
+                        isMayorMember: isMayor,
+                      });
+                      setActionMsg({ type: "ok", text: `已更新城鎮暱稱為「${trimmed}」。` });
+                    } catch (err: unknown) {
+                      const msg = err instanceof Error ? err.message : "更新城鎮暱稱失敗";
+                      setActionMsg({ type: "err", text: msg });
+                    } finally {
+                      setIsBusy(false);
+                    }
+                  }}
+                  className="space-y-2"
+                >
+                  <label className="block text-sm font-bold text-amber-200/90">
+                    城鎮暱稱
+                  </label>
+                  <p className="text-xs text-zinc-400">
+                    僅顯示於本小鎮成員名單與戰報，不會更改你在遊戲房間內的暱稱。
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={myTownNameInput}
+                      onChange={(e) => setMyTownNameInput(e.target.value)}
+                      placeholder="輸入城鎮暱稱..."
+                      className="min-w-0 flex-1 rounded-md border border-white/20 bg-black/60 px-3 py-2 text-sm text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isBusy || !myTownNameInput.trim()}
+                      className="shrink-0 rounded-md bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                    >
+                      儲存
+                    </button>
+                  </div>
+                </form>
+
+                <div className="space-y-2">
+                  <label className="block text-sm font-bold text-amber-200/90">
+                    城鎮照片
+                  </label>
+                  <p className="text-xs text-zinc-400">
+                    顯示於本小鎮成員名單與個人戰績面板（不影響遊戲內頭像）。
+                  </p>
+                  <div className="flex items-center gap-3">
+                    {myTownProfile.avatarUrl ? (
+                      <img
+                        src={myTownProfile.avatarUrl}
+                        alt={myTownProfile.name}
+                        className="h-12 w-12 rounded-full border-2 border-amber-300/60 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/20 bg-zinc-800 text-base font-bold text-zinc-300">
+                        {(myTownProfile.name || "成").slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                    <label className="cursor-pointer rounded-md border border-amber-400/50 bg-amber-950/60 px-3 py-2 text-xs font-bold text-amber-200 hover:bg-amber-900/70 transition-colors">
+                      上傳照片
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          try {
+                            setIsBusy(true);
+                            const raw = await readFileAsDataUrl(file);
+                            const compressed = await resizeImage(raw, AVATAR_OPTIONS);
+                            await updateTownMemberAvatar(town.id, myTownProfile.uid, compressed);
+                            setActionMsg({ type: "ok", text: "已更新城鎮照片。" });
+                          } catch (err: unknown) {
+                            const msg = err instanceof Error ? err.message : "上傳城鎮照片失敗";
+                            setActionMsg({ type: "err", text: msg });
+                          } finally {
+                            setIsBusy(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    {myTownProfile.avatarUrl && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={async () => {
+                          try {
+                            setIsBusy(true);
+                            await updateTownMemberAvatar(town.id, myTownProfile.uid, null);
+                            setActionMsg({ type: "ok", text: "已移除城鎮照片。" });
+                          } catch (err: unknown) {
+                            const msg = err instanceof Error ? err.message : "移除城鎮照片失敗";
+                            setActionMsg({ type: "err", text: msg });
+                          } finally {
+                            setIsBusy(false);
+                          }
+                        }}
+                        className="rounded-md border border-white/20 bg-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/20 disabled:opacity-50"
+                      >
+                        移除
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Mayor Management Panel (Only Mayor, Collapsible) */}
         {canManageTown && (
           <div className="rounded-xl border border-amber-500/35 bg-amber-950/25 backdrop-blur-md overflow-hidden">
@@ -1019,6 +1182,80 @@ export const TownDetailModal = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Mayor Member Rename & Replay Sync */}
+                  <div className="space-y-2 md:col-span-2 border-t border-amber-500/20 pt-4">
+                    <label className="block text-sm font-bold text-white/85">
+                      指定成員改名與戰報同步
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={mayorRenameTargetUid}
+                        onChange={(e) => {
+                          const uid = e.target.value;
+                          setMayorRenameTargetUid(uid);
+                          const m = storytellers.find((x) => x.uid === uid);
+                          setMayorRenameInput(m?.name || "");
+                        }}
+                        className="rounded-md border border-white/15 bg-black/70 px-3 py-2 text-xs text-white"
+                      >
+                        <option value="">選擇小鎮成員...</option>
+                        {storytellers.map((m) => (
+                          <option key={m.uid} value={m.uid}>
+                            {m.name}（{m.role === "mayor" ? "鎮長" : m.role === "storyteller" ? "說書人" : "鎮民"}）
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={mayorRenameInput}
+                        onChange={(e) => setMayorRenameInput(e.target.value)}
+                        placeholder="輸入新的城鎮暱稱..."
+                        className="min-w-[180px] flex-1 rounded-md border border-white/15 bg-black/60 px-3 py-2 text-xs text-white placeholder:text-white/30"
+                      />
+                      <button
+                        type="button"
+                        disabled={isBusy || !mayorRenameTargetUid || !mayorRenameInput.trim()}
+                        onClick={async () => {
+                          const target = storytellers.find((x) => x.uid === mayorRenameTargetUid);
+                          const trimmed = mayorRenameInput.trim();
+                          if (!target || !trimmed) return;
+                          try {
+                            setIsBusy(true);
+                            const synced = await renameTownMember(town.id, target.uid, trimmed, {
+                              isMayorMember: target.role === "mayor",
+                              syncReplays: mayorSyncReplays,
+                              oldName: target.name,
+                            });
+                            setActionMsg({
+                              type: "ok",
+                              text:
+                                synced > 0
+                                  ? `已將「${target.name}」改名為「${trimmed}」，並同步更新 ${synced} 場戰報。`
+                                  : `已將「${target.name}」改名為「${trimmed}」。`,
+                            });
+                          } catch (err: unknown) {
+                            const msg = err instanceof Error ? err.message : "更改成員名稱失敗";
+                            setActionMsg({ type: "err", text: msg });
+                          } finally {
+                            setIsBusy(false);
+                          }
+                        }}
+                        className="shrink-0 rounded-md bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40"
+                      >
+                        套用改名
+                      </button>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-white/75 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={mayorSyncReplays}
+                        onChange={(e) => setMayorSyncReplays(e.target.checked)}
+                        className="rounded border-white/30 bg-black/60"
+                      />
+                      <span>同時更新本鎮歷史戰報中的名稱</span>
+                    </label>
+                  </div>
                 </div>
               </div>
             )}
@@ -1105,9 +1342,6 @@ export const TownDetailModal = ({
                       onClick={() => {
                         if (isTownMember) {
                           setSelectedMember(st);
-                          setIsRenamingMember(false);
-                          setRenameMemberInput(st.name);
-                          setSyncReplaysOnRename(true);
                         }
                       }}
                       role={isTownMember ? "button" : undefined}
@@ -1116,9 +1350,6 @@ export const TownDetailModal = ({
                         if (isTownMember && (e.key === "Enter" || e.key === " ")) {
                           e.preventDefault();
                           setSelectedMember(st);
-                          setIsRenamingMember(false);
-                          setRenameMemberInput(st.name);
-                          setSyncReplaysOnRename(true);
                         }
                       }}
                       className={`flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm ${
@@ -1127,6 +1358,13 @@ export const TownDetailModal = ({
                           : ""
                       }`}
                     >
+                      {st.avatarUrl && (
+                        <img
+                          src={st.avatarUrl}
+                          alt={st.name}
+                          className="h-5 w-5 rounded-full object-cover border border-amber-300/40"
+                        />
+                      )}
                       <span className="font-medium text-white">{st.name}</span>
                       {canManageTown && st.role !== "mayor" ? (
                         <select
@@ -1745,9 +1983,17 @@ export const TownDetailModal = ({
             </button>
 
             <div className="flex items-center gap-4 pr-10">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/60 bg-zinc-700 text-xl font-bold text-amber-200">
-                {(selectedMember.name || "成").slice(0, 1).toUpperCase()}
-              </div>
+              {selectedMember.avatarUrl ? (
+                <img
+                  src={selectedMember.avatarUrl}
+                  alt={selectedMember.name}
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-amber-300/60 object-cover"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/60 bg-zinc-700 text-xl font-bold text-amber-200">
+                  {(selectedMember.name || "成").slice(0, 1).toUpperCase()}
+                </div>
+              )}
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-lg font-bold text-amber-200">
@@ -1768,19 +2014,6 @@ export const TownDetailModal = ({
                         ? "說書人"
                         : "鎮民"}
                   </span>
-                  {(canManageTown || (isGoogleUser && user?.uid === selectedMember.uid)) &&
-                    !isRenamingMember && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRenameMemberInput(selectedMember.name);
-                          setIsRenamingMember(true);
-                        }}
-                        className="rounded border border-white/20 bg-white/10 px-2 py-0.5 text-[11px] text-zinc-200 hover:bg-white/20 transition-colors"
-                      >
-                        改小鎮名
-                      </button>
-                    )}
                 </div>
                 <div className="text-xs text-zinc-400">
                   所屬小鎮：{town.name}
@@ -1788,80 +2021,6 @@ export const TownDetailModal = ({
                 </div>
               </div>
             </div>
-
-            {isRenamingMember && (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const trimmed = renameMemberInput.trim();
-                  if (!trimmed) return;
-                  try {
-                    setIsBusy(true);
-                    const syncedCount = await renameTownMember(
-                      town.id,
-                      selectedMember.uid,
-                      trimmed,
-                      {
-                        isMayorMember: selectedMember.role === "mayor",
-                        syncReplays: canManageTown && syncReplaysOnRename,
-                        oldName: selectedMember.name,
-                      },
-                    );
-                    setSelectedMember({ ...selectedMember, name: trimmed });
-                    setIsRenamingMember(false);
-                    setActionMsg({
-                      type: "ok",
-                      text:
-                        syncedCount > 0
-                          ? `已將小鎮名稱改為「${trimmed}」，並同步更新 ${syncedCount} 場戰報紀錄。`
-                          : `已將小鎮名稱改為「${trimmed}」。`,
-                    });
-                  } catch (err: unknown) {
-                    const msg = err instanceof Error ? err.message : "更改小鎮名稱失敗";
-                    setActionMsg({ type: "err", text: msg });
-                  } finally {
-                    setIsBusy(false);
-                  }
-                }}
-                className="rounded-lg border border-amber-300/30 bg-black/40 p-3 space-y-2.5 text-xs"
-              >
-                <div className="font-bold text-amber-200">更改小鎮成員名稱（不影響遊戲內暱稱）</div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={renameMemberInput}
-                    onChange={(e) => setRenameMemberInput(e.target.value)}
-                    placeholder="輸入新的小鎮名稱..."
-                    className="min-w-0 flex-1 rounded border border-white/20 bg-zinc-900 px-2.5 py-1.5 text-white"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isBusy || !renameMemberInput.trim()}
-                    className="rounded bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-500 disabled:opacity-50"
-                  >
-                    儲存
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsRenamingMember(false)}
-                    className="rounded border border-white/20 px-3 py-1.5 text-zinc-300 hover:bg-white/10"
-                  >
-                    取消
-                  </button>
-                </div>
-                {canManageTown && (
-                  <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={syncReplaysOnRename}
-                      onChange={(e) => setSyncReplaysOnRename(e.target.checked)}
-                      className="rounded border-white/30 bg-zinc-900"
-                    />
-                    <span>同時更新本鎮歷史戰報中的名稱</span>
-                  </label>
-                )}
-              </form>
-            )}
 
             <div className="rounded-lg border border-white/15 bg-zinc-900/60 p-3 space-y-2 text-xs">
               <div className="font-bold text-zinc-200">小鎮戰績統計</div>
