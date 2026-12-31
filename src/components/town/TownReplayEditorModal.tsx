@@ -87,6 +87,7 @@ export const TownReplayEditorModal = ({
   const [selectedStorytellerUid, setSelectedStorytellerUid] = useState(
     initialStorytellerUid || storytellerUid || "",
   );
+  const [customStorytellerName, setCustomStorytellerName] = useState("");
 
   const [townObj, setTownObj] = useState<Town | null>(null);
   const [townAvailableTags, setTownAvailableTags] = useState<string[]>([]);
@@ -112,6 +113,7 @@ export const TownReplayEditorModal = ({
       setSeatSummaries(initialSeats);
       setSelectedScript(initialScript);
       setSelectedStorytellerUid(initialStorytellerUid || storytellerUid || "");
+      setCustomStorytellerName("");
       setIsAddingTownTag(false);
       setCustomTagInput("");
       setIsEditingBattleReport(false);
@@ -160,9 +162,6 @@ export const TownReplayEditorModal = ({
     townObj && storytellerUid && townObj.mayorUid === storytellerUid,
   );
   const hasTownContext = Boolean(townId && (storytellerUid || mode === "edit_existing"));
-  const townStorytellerCandidates = townMembersList.filter(
-    (m) => m.role === "mayor" || m.role === "storyteller",
-  );
 
   const submitButtonLabel =
     mode === "edit_existing"
@@ -230,26 +229,44 @@ export const TownReplayEditorModal = ({
               {hasTownContext && isTownMayor && (
                 <div>
                   <label className="mb-1.5 block text-sm font-bold text-amber-200/90">
-                    本場說書人（僅鎮長可指定本鎮說書人）
+                    本場說書人（預設為建立者；僅鎮長可強制指定）
                   </label>
-                  <select
-                    value={selectedStorytellerUid}
-                    onChange={(e) => setSelectedStorytellerUid(e.target.value)}
-                    className="w-full rounded-md border border-white/20 bg-zinc-900 px-3 py-2 text-sm text-white"
-                  >
-                    {selectedStorytellerUid &&
-                      !townStorytellerCandidates.some((m) => m.uid === selectedStorytellerUid) && (
-                        <option value={selectedStorytellerUid}>
-                          {initialStorytellerName || "原說書人"}（已非本鎮說書人）
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <select
+                      value={selectedStorytellerUid}
+                      onChange={(e) => setSelectedStorytellerUid(e.target.value)}
+                      className="w-full rounded-md border border-white/20 bg-zinc-900 px-3 py-2 text-sm text-white"
+                    >
+                      {selectedStorytellerUid &&
+                        selectedStorytellerUid !== "__custom__" &&
+                        !townMembersList.some((m) => m.uid === selectedStorytellerUid) && (
+                          <option value={selectedStorytellerUid}>
+                            {initialStorytellerName || "原說書人"}
+                          </option>
+                        )}
+                      {townMembersList.map((m) => (
+                        <option key={m.uid} value={m.uid}>
+                          {m.name}（
+                          {m.role === "mayor"
+                            ? "鎮長"
+                            : m.role === "storyteller"
+                              ? "說書人"
+                              : "鎮民"}
+                          ）
                         </option>
-                      )}
-                    {townStorytellerCandidates.map((m) => (
-                      <option key={m.uid} value={m.uid}>
-                        {m.name}
-                        {m.role === "mayor" ? "（鎮長）" : ""}
-                      </option>
-                    ))}
-                  </select>
+                      ))}
+                      <option value="__custom__">自訂輸入說書人名稱...</option>
+                    </select>
+                    {selectedStorytellerUid === "__custom__" && (
+                      <input
+                        type="text"
+                        value={customStorytellerName}
+                        onChange={(e) => setCustomStorytellerName(e.target.value)}
+                        placeholder="輸入說書人名稱..."
+                        className="w-full rounded-md border border-amber-400/40 bg-black/60 px-3 py-2 text-sm text-white placeholder:text-white/35"
+                      />
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -616,8 +633,25 @@ export const TownReplayEditorModal = ({
                     setIsBusy(true);
                     setErrorMsg(null);
                     const matchedStoryteller = isTownMayor
-                      ? townStorytellerCandidates.find((m) => m.uid === selectedStorytellerUid)
+                      ? townMembersList.find((m) => m.uid === selectedStorytellerUid)
                       : undefined;
+                    const customOverride =
+                      isTownMayor &&
+                      selectedStorytellerUid === "__custom__" &&
+                      customStorytellerName.trim()
+                        ? {
+                            uid: initialStorytellerUid || storytellerUid || "",
+                            name: customStorytellerName.trim(),
+                          }
+                        : undefined;
+                    const storytellerOverride =
+                      customOverride ||
+                      (matchedStoryteller
+                        ? {
+                            uid: matchedStoryteller.uid,
+                            name: matchedStoryteller.name,
+                          }
+                        : undefined);
                     await onSubmit({
                       title,
                       winner: winner === "none" ? null : winner,
@@ -626,14 +660,7 @@ export const TownReplayEditorModal = ({
                       tags: selectedTags,
                       playersSummary: seatSummaries,
                       playedDate,
-                      ...(matchedStoryteller
-                        ? {
-                            storytellerOverride: {
-                              uid: matchedStoryteller.uid,
-                              name: matchedStoryteller.name,
-                            },
-                          }
-                        : {}),
+                      ...(storytellerOverride ? { storytellerOverride } : {}),
                       scriptOverride: selectedScript
                         ? {
                             scriptId: selectedScript.id,
