@@ -6,7 +6,6 @@ import { useAuth } from "../../hooks/useAuth";
 import { loginWithGoogle, logoutToAnonymous, syncGoogleUserProfile } from "../../services/firebase";
 import {
   subscribeMyTownMembership,
-  syncStorytellerDisplayName,
   type StorytellerTownMembership,
 } from "../../services/townService";
 import { UserInfoModal } from "../common/UserInfoModal";
@@ -89,14 +88,6 @@ export const Lobby = () => {
     }
     if (isGoogleUser && user) {
       syncGoogleUserProfile(user, trimmed).catch(console.error);
-      if (townMembership) {
-        syncStorytellerDisplayName(
-          townMembership.townId,
-          user.uid,
-          trimmed,
-          townMembership.role === "mayor",
-        ).catch(console.error);
-      }
     }
     setIsEditingName(false);
     setError("");
@@ -265,11 +256,16 @@ export const Lobby = () => {
             </button>
           </div>
         ) : (
-          <GoogleSignInButton
-            onClick={handleGoogleLogin}
-            disabled={isLoggingInGoogle}
-            className="h-12"
-          />
+          <div className="flex flex-col items-end gap-1">
+            <GoogleSignInButton
+              onClick={handleGoogleLogin}
+              disabled={isLoggingInGoogle}
+              className="h-12"
+            />
+            <span className="text-[11px] text-white/60">
+              若登入異常 可嘗試使用原生瀏覽器
+            </span>
+          </div>
         )}
       </div>
 

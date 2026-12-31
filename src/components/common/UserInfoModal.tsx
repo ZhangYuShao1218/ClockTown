@@ -186,10 +186,15 @@ export const UserInfoModal = ({
 
         <div className="flex flex-col gap-2.5">
           {!isGoogleUser && (
-            <GoogleSignInButton
-              onClick={() => loginWithGoogle().catch(console.error)}
-              className="w-full"
-            />
+            <div className="space-y-1.5">
+              <GoogleSignInButton
+                onClick={() => loginWithGoogle().catch(console.error)}
+                className="w-full"
+              />
+              <p className="text-center text-[11px] text-zinc-400">
+                若登入異常 可嘗試使用原生瀏覽器
+              </p>
+            </div>
           )}
           {townMembership ? (
             <button

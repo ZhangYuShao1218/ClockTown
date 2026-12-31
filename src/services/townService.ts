@@ -788,6 +788,80 @@ export const updateTownReplay = async (
   await update(nref(), updates);
 };
 
+export const renameTownMember = async (
+  townId: string,
+  uid: string,
+  newName: string,
+  options?: {
+    isMayorMember?: boolean;
+    syncReplays?: boolean;
+    oldName?: string;
+  },
+): Promise<number> => {
+  const trimmed = newName.trim();
+  if (!trimmed) throw new Error("名稱不可為空");
+
+  const updates: Record<string, unknown> = {
+    [`townStorytellers/${townId}/${uid}/name`]: trimmed,
+  };
+  if (options?.isMayorMember) {
+    updates[`towns/${townId}/mayorName`] = trimmed;
+  }
+
+  let updatedReplayCount = 0;
+  if (options?.syncReplays) {
+    const snap = await get(nref(`townReplays/${townId}`));
+    const raw = (snap.val() || {}) as Record<string, TownReplaySummary>;
+    const oldLower = options.oldName?.trim().toLowerCase();
+
+    Object.entries(raw).forEach(([replayId, r]) => {
+      if (!r) return;
+      let changed = false;
+      const includeFullReplay = r.hasReplay !== false;
+
+      if (r.storytellerUid === uid && r.storytellerName !== trimmed) {
+        updates[`townReplays/${townId}/${replayId}/storytellerName`] = trimmed;
+        if (includeFullReplay) {
+          updates[`replays/${replayId}/storytellerName`] = trimmed;
+        }
+        changed = true;
+      }
+
+      if (Array.isArray(r.playersSummary)) {
+        let summaryChanged = false;
+        const nextSummary = r.playersSummary.map((p) => {
+          const matchByUid = p.uid === uid;
+          const matchByOldName =
+            !p.uid && Boolean(oldLower) && p.name.trim().toLowerCase() === oldLower;
+          if (matchByUid || matchByOldName) {
+            summaryChanged = true;
+            return {
+              ...p,
+              uid,
+              name: trimmed,
+              isTownMember: true,
+            };
+          }
+          return p;
+        });
+        if (summaryChanged) {
+          const cleaned = cleanPlayersSummary(nextSummary);
+          updates[`townReplays/${townId}/${replayId}/playersSummary`] = cleaned;
+          if (includeFullReplay) {
+            updates[`replays/${replayId}/playersSummary`] = cleaned;
+          }
+          changed = true;
+        }
+      }
+
+      if (changed) updatedReplayCount += 1;
+    });
+  }
+
+  await update(nref(), updates);
+  return updatedReplayCount;
+};
+
 export const syncStorytellerDisplayName = async (
   townId: string,
   uid: string,
