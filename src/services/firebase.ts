@@ -7,8 +7,6 @@ import {
   linkWithPopup,
   signInWithCredential,
   signOut,
-  setPersistence,
-  browserLocalPersistence,
   type User,
 } from "firebase/auth";
 import { getDatabase, ref, update } from "firebase/database";
@@ -50,10 +48,10 @@ if (recaptchaSiteKey) {
   });
 }
 
+// getAuth(app) 預設即採用 IndexedDB → localStorage → sessionStorage 的持久化降級鏈，
+// 可跨分頁與重開瀏覽器長期維持登入（Refresh Token 預設不會過期，可維持超過一個月），
+// 且相較額外呼叫 setPersistence(browserLocalPersistence) 不會因 localStorage 受限或非同步競態報錯。
 export const auth = getAuth(app);
-setPersistence(auth, browserLocalPersistence).catch((err) =>
-  console.error("設定登入持久化失敗:", err),
-);
 export const db = getDatabase(app);
 
 /**
