@@ -56,11 +56,18 @@ export const UserInfoModal = ({
     let blueTotal = 0;
     let blueWins = 0;
 
+    const myUid = user?.uid;
+
     for (const r of townReplays) {
       if (r.winner !== "good" && r.winner !== "evil") continue;
-      const myEntry = (r.playersSummary || []).find((p) =>
-        myNames.has(p.name.trim().toLowerCase()),
-      );
+      // 已登入玩家優先以 uid 識別（更換遊戲 ID 仍能累積過往戰績，也不會與同名玩家混淆）；
+      // 僅在該筆座位紀錄缺少 uid 時才退回比對遊戲名稱
+      const myEntry = (r.playersSummary || []).find((p) => {
+        if (myUid && p.uid) {
+          return p.uid === myUid;
+        }
+        return myNames.has(p.name.trim().toLowerCase());
+      });
       if (!myEntry) continue;
       const alignment =
         myEntry.finalAlignment ||
@@ -87,7 +94,7 @@ export const UserInfoModal = ({
       blueWins,
       blueWinRate: blueTotal > 0 ? Math.round((blueWins / blueTotal) * 100) : 0,
     };
-  }, [townReplays, playerName, user?.displayName]);
+  }, [townReplays, playerName, user?.displayName, user?.uid]);
 
   if (!isOpen) return null;
 
